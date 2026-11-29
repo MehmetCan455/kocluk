@@ -1,6 +1,6 @@
 # Zirve Akademi — Proje Durumu, Kurallar ve Oturum Hafızası
 
-> **Son güncelleme:** 2026-11-29
+> **Son güncelleme:** 2026-11-30
 > **Amaç:** Yeni bir oturum/agent, projeyi sıfırdan öğrenmeden kaldığı yerden devam edebilsin.
 > **Öncelik:** Bu dosya ile `README.md` veya `docs/*` çelişirse **bu dosyadaki güncel durum esas alınır**.
 > **Sır kuralı:** DB/e-posta şifresi, davet kodu, oturum tokenı bu dosyaya yazılmaz.
@@ -36,7 +36,7 @@
 | GitHub Pages | Otomatik deploy **kapalı** (`workflow_dispatch`); canlı cPanel'den |
 | Ana dal | `main`, çalışma ağacı temiz |
 | Beta | Canlı kapalı beta; 10 kişiye açılım kullanıcının kontrolünde |
-| Aktif çalışma | `fix/local-recovery` — pull-side ders rekey + yerel veri temizleme; task/final review ve merge onayı bekliyor |
+| Aktif çalışma | `fix/local-recovery` — `main`’e merge edildi (`c92842e`), GitHub CI (web/e2e/api) yeşil; `dist` build hazır (`index-BXloi4YO.js`); canlı deploy kullanıcıda |
 
 > Build hash'i her deploy'da değişir. Canlı sürümü doğrulamak için
 > `https://zirveacademy.com/` HTML'indeki `assets/index-*.js` ile yerel
@@ -60,6 +60,13 @@
 - Canlı kontrol: ana sayfa 200; canlı istemci build'i `index-BQQehRpI.js`, yerel `main` build'iyle aynı (sayfa zinciri istemcide canlı); API/migration 004/005 doğrulanmadı
 - PHPUnit: yerelde PHP yok; CI `api` işi push sonrası yeşil olmalı (son bilinen canlı öncesi: 270 test / 3239 assertion)
 - `npm audit --audit-level=high`: yüksek/kritik yok; 4 moderate yalnızca build/dev zincirinde (`glob`/`minimatch` → `vite-plugin-pwa`)
+
+### Release hazırlığı (2026-11-30)
+
+- `main` fast-forward: `5a216d5` → `c92842e`; GitHub CI [run 46310162777](https://github.com/MehmetCan455/kocluk/actions/runs/46310162777) — **web ✅ · e2e ✅ · api / PHPUnit ✅**
+- Yerel doğrulama (merge sonrası): `npm run typecheck` ✅; Vitest **78 dosya / 920 test** ✅
+- `npm run build` ✅ → yeni istemci build’i `index-BXloi4YO.js`; `dist/` release commit’inde
+- Sunucu/API/migration değişmedi; deploy **istemci-only**. Canlıya alma kullanıcıda.
 
 ---
 
@@ -325,7 +332,7 @@ Migration yalnızca gerektiğinde bir kez:
 
 | Tarih | Konu | Durum / commit |
 |---|---|---|
-| 2026-11-29 | Yerel veri kurtarma: pull-side ders/konu rekey + yerel veri temizleme paneli | Ortak `applyCanonicalWithRekey`/`rekeyReferences`, Ayarlar → Sorun giderme → Yerel veriyi temizle — `fix/local-recovery` (merge/deploy onayı bekliyor) |
+| 2026-11-29 | Yerel veri kurtarma: pull-side ders/konu rekey + yerel veri temizleme paneli | Ortak `applyCanonicalWithRekey`/`rekeyReferences`, Ayarlar → Sorun giderme → Yerel veriyi temizle — `main`’e merge edildi (`c92842e`), CI yeşil; canlı deploy bekliyor |
 | 2026-11-28 | Plan önizleme + test PDF + dokunmatik düzenleme | `chunkSizes`/006, jsPDF/Roboto, dokun-düzenle — `feat/preview-pdf-touch` (canlıda, `5a216d5`) |
 | 2026-11-26 | Sayfa zinciri eklendi | Yeni `schedulePageChains` tablosu, panel/reconcile/backup v7 — `2fd9775` ile `main`'e merge edildi; canlı istemci build'i doğrulandı, API/migration 004/005 doğrulanmadı |
 | 2026-11-26 | Yarıda kalan haftada zincir oluşturma | `createPageChain` artık oluştururken recompute eder; geçmiş günler anında kayar |
@@ -371,7 +378,7 @@ Migration yalnızca gerektiğinde bir kez:
 - [x] `feat/preview-pdf-touch`: `main`’e merge edildi; migration **006 uygulandı** ve istemci deploy edildi (canlı `5a216d5`, build `index-DMjoZMEI.js`). **006 tekrar çalıştırılmaz.**
 - [ ] Canlıda deploy edilmiş sürümün smoke testi: özel dağılımlı zincir oluştur, yenile; test PDF indir; telefonda çipe dokunup düzenle/sil.
 - [ ] Dexie v9 ve özel dağılım (`chunk_sizes`) geri dönüş kurallarını (`docs/ROLLBACK.md`) bir kez daha oku; kapı sorgusunu not et.
-- [ ] `fix/local-recovery`: task/final review sonrası `main`’e merge + `dist` build + deploy (kullanıcı onayıyla).
+- [x] `fix/local-recovery`: `main`’e merge edildi (`c92842e`), CI (web/e2e/api) yeşil, `dist` build hazır (`index-BXloi4YO.js`); canlı deploy kullanıcıda.
 
 ---
 
@@ -390,6 +397,13 @@ Migration yalnızca gerektiğinde bir kez:
 
 ## 13. Oturum kayıtları
 
+### 2026-11-30 — Yerel veri kurtarma merge + release hazırlığı
+
+- Ne yapıldı: `fix/local-recovery` dalı `main`’e fast-forward ile alındı (`5a216d5` → `c92842e`) ve GitHub’a push edildi. GitHub CI (web, e2e, api/PHPUnit) yeşil. İstemci `dist` build’i yenilendi; deploy istemci-only.
+- Değişen dosyalar / commit: `c92842e` (kaynak + docs), ardından `dist` + `PROGRESS.md` release commit’i. Yeni build: `index-BXloi4YO.js`.
+- Test sonucu: merge sonrası typecheck ✅, Vitest **78 dosya / 920 test** ✅; CI web/e2e/api ✅.
+- Açık kalan: cPanel → Update from Remote → Deploy HEAD Commit kullanıcıda. Deploy sonrası canlı build hash’i `index-BXloi4YO.js` ile karşılaştırılmalı; migration/API adımı yok.
+
 ### 2026-11-29 — Yerel veri kurtarma (`fix/local-recovery`)
 
 - Ne yapıldı: Pull/full sync’te ders (`subject`) veya konu (`topic`) doğal anahtar (`seedKey`) çakışmasında yerel satır silinmeden önce bağlı referanslar kanonik id’ye taşınıyor; push’taki `rekeyRow` ile aynı ortak yardımcı (`applyCanonicalWithRekey`) ve aynı referans kodu (`rekeyReferences.ts`) kullanılıyor. Ayrıca Ayarlar’a **Sorun giderme** kartı ve **Yerel veriyi temizle** düğmesi eklendi: yedek indirme + onay kutusu, yalnızca `kocluk-u-<userId>` silinir, sayfa yenilenir, oturum açık kalır, veriler sunucudan yeniden indirilir. Silme başarısız olursa DB yeniden açılır ve hata gösterilir.
@@ -400,7 +414,7 @@ Migration yalnızca gerektiğinde bir kez:
   - `a1d1747` — `PROGRESS.md`, `docs/superpowers/specs/2026-11-29-local-recovery-design.md`.
   - Dexie şema sürümü, server/API/migration ve yedek şeması değişmedi.
 - Test sonucu: `npm run typecheck` ✅; Vitest **78 dosya / 920 test** ✅ (38 sn); `npm run build` ✅ (yalnızca mevcut 500 kB chunk uyarısı + `src/lib/zip.ts` için `INEFFECTIVE_DYNAMIC_IMPORT` uyarısı); Playwright **29/29** ✅ (1,1 dk; yeni `local-data-reset` görünürlük/guard testi dahil). `dist/` build sonrası geri alındı, commit edilmedi.
-- Açık kalan: `fix/local-recovery` branch’i `main`’e merge edilmedi; `dist` build + deploy kullanıcı onayına bağlı (istemci-only, migration/API gerekmez). Mevcut bozuk cihazlar bugfix ile onarılmaz; Ayarlar → Sorun giderme → Yerel veriyi temizle kullanılmalı. PHPUnit gerekmedi (sunucu değişmedi).
+- Açık kalan: Branch `main`’e merge edildi (`c92842e`) ve `dist` build edildi; canlı deploy kullanıcıda (istemci-only, migration/API gerekmez). Mevcut bozuk cihazlar bugfix ile onarılmaz; Ayarlar → Sorun giderme → Yerel veriyi temizle kullanılmalı. PHPUnit sunucu değişmediği için gerekmedi; CI `api` işi yine de yeşil.
 
 ### 2026-11-28 — Plan önizleme, test PDF ve dokunmatik düzenleme (`feat/preview-pdf-touch`)
 

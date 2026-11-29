@@ -1,6 +1,6 @@
 # Zirve Akademi — Proje Durumu, Kurallar ve Oturum Hafızası
 
-> **Son güncelleme:** 2026-11-28
+> **Son güncelleme:** 2026-11-29
 > **Amaç:** Yeni bir oturum/agent, projeyi sıfırdan öğrenmeden kaldığı yerden devam edebilsin.
 > **Öncelik:** Bu dosya ile `README.md` veya `docs/*` çelişirse **bu dosyadaki güncel durum esas alınır**.
 > **Sır kuralı:** DB/e-posta şifresi, davet kodu, oturum tokenı bu dosyaya yazılmaz.
@@ -30,13 +30,13 @@
 | SMTP | `mail.kurumsaleposta.com`, port `465`, SSL |
 | Gönderen | `no-reply@zirveacademy.com` |
 | API health | **200** — `{"ok":true,...,"environment":"production"}` |
-| Migration | 006 bekliyor; 004/005'in canlıda uygulandığı doğrulanmadı (yalnızca istemci build'i doğrulandı) |
-| Son canlı commit | `2fd9775` |
-| Son canlı build | `index-BQQehRpI.js` |
+| Migration | 006 uygulandı |
+| Son canlı commit | `5a216d5` |
+| Son canlı build | `index-DMjoZMEI.js` |
 | GitHub Pages | Otomatik deploy **kapalı** (`workflow_dispatch`); canlı cPanel'den |
 | Ana dal | `main`, çalışma ağacı temiz |
 | Beta | Canlı kapalı beta; 10 kişiye açılım kullanıcının kontrolünde |
-| Aktif çalışma | `feat/preview-pdf-touch` — plan önizleme, test PDF ve dokunmatik düzenleme; canlıya deploy edilmedi; PHPUnit CI + merge/deploy onayı bekliyor |
+| Aktif çalışma | `fix/local-recovery` — pull-side ders rekey + yerel veri temizleme; task/final review ve merge onayı bekliyor |
 
 > Build hash'i her deploy'da değişir. Canlı sürümü doğrulamak için
 > `https://zirveacademy.com/` HTML'indeki `assets/index-*.js` ile yerel
@@ -284,6 +284,14 @@ Migration yalnızca gerektiğinde bir kez:
 - **Testler:** 907 Vitest / 77 dosya, 28 Playwright; typecheck ve build yeşil; `npm audit` yüksek/kritik yok. PHPUnit CI bekliyor.
 - **Geri dönüş:** `chunk_sizes` dolu en az bir zincir varsa istemci geri alımı desteklenmez; ileriye dönük düzeltme yapılır. Deploy sırası **006 → API → istemci**. Ayrıntı ve kapı sorgusu: `docs/ROLLBACK.md`.
 
+### Yerel veri kurtarma (2026-11-29, `fix/local-recovery`)
+
+- **Pull-side ders/konu rekey:** Pull veya full sync sırasında gelen ders (`subject`) ya da konu (`topic`) satırı, yereldeki farklı id’li aynı doğal anahtarlı (`seedKey`) satırla çakışırsa yerel satır artık referansları boşta bırakarak silinmez. Aynı transaction içinde `examResults`, `topics`, `scheduleRows`, gizli ders ayarı, fotoğraf etiketleri (`photos`, `photoSearch`) ve konu tarafında `notes`, `topicProgress`, `activityLogs`, `scheduleTasks`, `attachments`, `topicBooks` kanonik id’ye taşınır; oluşan değişiklikler kuyruğa eklenir. Böylece “Bilinmeyen ders / Ders” orphan satırları ve çift sonuç seti yeniden oluşmaz.
+- **Ortak onarım yolu:** Push’taki `rekeyRow` ile pull’daki `applyServerRow` aynı yardımcıyı (`applyCanonicalWithRekey`) ve aynı referans taşıma kodunu (`src/db/sync/rekeyReferences.ts`) kullanır; kopya mantık kalmadı. Korunan (pending) yerel satır ve tombstone davranışı değişmedi.
+- **Ayarlar → Sorun giderme → Yerel veriyi temizle:** Yalnızca bu cihazdaki `kocluk-u-<userId>` veritabanını siler; yedek indirme düğmesi ve zorunlu onay kutusu vardır. Aktif DB adı doğrulanır, çevrimdışıyken çalışmaz. Başarıda sayfa yenilenir, oturum açık kalır, veriler sunucudan yeniden indirilir; hesap ve sunucu verisi silinmez.
+- **Değişmeyenler:** Dexie şema sürümü artmadı; server/API/migration ve yedek şeması değişmedi. Deploy istemci-only.
+- **Testler:** 920 Vitest / 78 dosya, 29 Playwright; typecheck ve build yeşil.
+
 ### Ürün
 
 - Sayfa bazlı kitap modeli, 528 kitaplık katalog, okuma aralıkları.
@@ -335,6 +343,7 @@ Migration yalnızca gerektiğinde bir kez:
 11. **Sayfa zinciri planlanmamış aralık:** normal görevler otomatik çarpı görse de sayfa kaydırmaz; yalnızca zincir görevleri kayar.
 12. **Özel dağılım geri dönüş eşiği:** `chunk_sizes` dolu tek zincir varsa eski istemci dağılımı legacy formülle yeniden yazar; istemci geri alımı desteklenmez. Kapı sorgusu `SELECT COUNT(*) FROM schedule_page_chains WHERE chunk_sizes IS NOT NULL;` — sonuç `0` değilse ileriye dönük düzeltme yapılır. Yeni istemci yayındayken API/migration tek başına geri alınmaz (yeni istemci `chunkSizes` gönderir, eski API reddeder → dead-letter). Ayrıntı: `docs/ROLLBACK.md`.
 13. **006 deploy sırası:** `006_page_chain_chunk_sizes.sql` → API → istemci. Migration önce çalışmazsa yeni istemcinin `chunkSizes` push’u sunucuda bilinmeyen alan olur.
+14. **Mevcut bozuk cihazlar kendiliğinden onarılmaz:** pull-side rekey yalnızca bundan sonraki çakışmaları engeller; eski ders id’leri zaten silindiği için eşleme kalmamıştır. Bu cihazlarda yeni sürüm deploy edildikten sonra **Ayarlar → Sorun giderme → Yerel veriyi temizle** kullanılır (yedek alıp onay kutusunu işaretleyerek). Düğme yalnızca cihazdaki kopyayı siler; sunucudaki hesap verisi korunur.
 
 ---
 
@@ -353,6 +362,7 @@ Migration yalnızca gerektiğinde bir kez:
 - [ ] `feat/preview-pdf-touch` dalını `main`’e merge et; `dist` build; **önce migration 006, sonra API/istemci** deploy et.
 - [ ] Canlıda yeni sürüm smoke testi: özel dağılımlı zincir oluştur, yenile; test PDF indir; telefonda çipe dokunup düzenle/sil.
 - [ ] Dexie v9 ve özel dağılım (`chunk_sizes`) geri dönüş kurallarını (`docs/ROLLBACK.md`) yayından önce bir kez daha oku; kapı sorgusunu not et.
+- [ ] `fix/local-recovery`: task/final review sonrası `main`’e merge + `dist` build + deploy (kullanıcı onayıyla).
 
 ---
 
@@ -370,6 +380,13 @@ Migration yalnızca gerektiğinde bir kez:
 ---
 
 ## 13. Oturum kayıtları
+
+### 2026-11-29 — Yerel veri kurtarma (`fix/local-recovery`)
+
+- Ne yapıldı: Pull/full sync’te ders (`subject`) veya konu (`topic`) doğal anahtar (`seedKey`) çakışmasında yerel satır silinmeden önce bağlı referanslar kanonik id’ye taşınıyor; push’taki `rekeyRow` ile aynı ortak yardımcı (`applyCanonicalWithRekey`) ve aynı referans kodu (`rekeyReferences.ts`) kullanılıyor. Ayrıca Ayarlar’a **Sorun giderme** kartı ve **Yerel veriyi temizle** düğmesi eklendi: yedek indirme + onay kutusu, yalnızca `kocluk-u-<userId>` silinir, sayfa yenilenir, oturum açık kalır, veriler sunucudan yeniden indirilir. Silme başarısız olursa DB yeniden açılır ve hata gösterilir.
+- Değişen dosyalar / commit: `src/db/sync/queue.ts`, `src/db/sync/rekey.ts`, yeni `src/db/sync/rekeyReferences.ts`, `clock.ts`, `syncUser.ts`, `pull.test.ts` — `8c19d35`; `LocalDataResetPanel.tsx`, `SettingsPage.tsx`, `localDataReset.test.tsx`, `settings.test.tsx` — `4823589` ve `5889087`; `tests/e2e/local-data-reset.spec.ts` — `96364d8`. Dexie şema sürümü, server/API/migration ve yedek şeması değişmedi.
+- Test sonucu: `npm run typecheck` ✅; Vitest **78 dosya / 920 test** ✅ (38 sn); `npm run build` ✅ (yalnızca mevcut 500 kB chunk uyarısı + `src/lib/zip.ts` için `INEFFECTIVE_DYNAMIC_IMPORT` uyarısı); Playwright **29/29** ✅ (1,1 dk; yeni `local-data-reset` görünürlük/guard testi dahil). `dist/` build sonrası geri alındı, commit edilmedi.
+- Açık kalan: `fix/local-recovery` branch’i `main`’e merge edilmedi; `dist` build + deploy kullanıcı onayına bağlı (istemci-only, migration/API gerekmez). Mevcut bozuk cihazlar bugfix ile onarılmaz; Ayarlar → Sorun giderme → Yerel veriyi temizle kullanılmalı. PHPUnit gerekmedi (sunucu değişmedi).
 
 ### 2026-11-28 — Plan önizleme, test PDF ve dokunmatik düzenleme (`feat/preview-pdf-touch`)
 

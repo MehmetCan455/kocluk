@@ -2,7 +2,7 @@
 
 - Tarih: 2026-11-29
 - Branch: `fix/local-recovery`
-- Durum: Onay bekliyor
+- Durum: Onaylandı (2026-11-29)
 - İlgili: `src/db/sync/queue.ts`, `src/db/sync/rekey.ts`, `src/features/settings/`
 
 ## 1. Amaç ve neden

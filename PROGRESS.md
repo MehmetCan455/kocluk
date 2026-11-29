@@ -42,7 +42,16 @@
 > `https://zirveacademy.com/` HTML'indeki `assets/index-*.js` ile yerel
 > `dist/index.html` içindeki hash'i karşılaştır.
 
-### Son doğrulama (2026-11-28)
+### Son doğrulama (2026-11-29)
+
+- `npm run typecheck` ✅
+- Vitest: **78 dosya / 920 test** ✅
+- `npm run build` ✅ (bilinen 500 kB chunk boyutu uyarısı + `src/lib/zip.ts` için `INEFFECTIVE_DYNAMIC_IMPORT` uyarısı)
+- Playwright: **29/29** ✅
+- Dexie şema sürümü **9** (değişmedi); API/migration değişmedi
+- Bu oturumda canlı sunucu kontrolü yapılmadı; canlı build/migration değerleri yukarıdaki tabloda durum bilgisi olarak duruyor
+
+### Önceki doğrulama (2026-11-28 — tarihsel anlık görüntü)
 
 - `npm run typecheck` ✅
 - Vitest: **77 dosya / 907 test** ✅
@@ -316,7 +325,8 @@ Migration yalnızca gerektiğinde bir kez:
 
 | Tarih | Konu | Durum / commit |
 |---|---|---|
-| 2026-11-28 | Plan önizleme + test PDF + dokunmatik düzenleme | `chunkSizes`/006, jsPDF/Roboto, dokun-düzenle — `feat/preview-pdf-touch` (canlıya deploy edilmedi) |
+| 2026-11-29 | Yerel veri kurtarma: pull-side ders/konu rekey + yerel veri temizleme paneli | Ortak `applyCanonicalWithRekey`/`rekeyReferences`, Ayarlar → Sorun giderme → Yerel veriyi temizle — `fix/local-recovery` (merge/deploy onayı bekliyor) |
+| 2026-11-28 | Plan önizleme + test PDF + dokunmatik düzenleme | `chunkSizes`/006, jsPDF/Roboto, dokun-düzenle — `feat/preview-pdf-touch` (canlıda, `5a216d5`) |
 | 2026-11-26 | Sayfa zinciri eklendi | Yeni `schedulePageChains` tablosu, panel/reconcile/backup v7 — `2fd9775` ile `main`'e merge edildi; canlı istemci build'i doğrulandı, API/migration 004/005 doğrulanmadı |
 | 2026-11-26 | Yarıda kalan haftada zincir oluşturma | `createPageChain` artık oluştururken recompute eder; geçmiş günler anında kayar |
 | 2026-11-26 | Eski istemci yeni tabloyu kaçırıyordu | `syncTableVersion` ile tek seferlik `full` backfill |
@@ -358,10 +368,9 @@ Migration yalnızca gerektiğinde bir kez:
 - [ ] `docs/SECURITY-CHECKLIST.md` içindeki "staging yapılmadı" durumunu güncel canlı duruma göre yenile.
 - [ ] İleride gerekirse `test.zirveacademy.com` subdomain staging'i kur (ek domain ücreti yok).
 - [ ] API hata logunu ve yedek boyutlarını ara sıra kontrol et.
-- [ ] `feat/preview-pdf-touch` için CI `api` işini (PHPUnit + MariaDB) çalıştır ve yeşil olduğunu doğrula.
-- [ ] `feat/preview-pdf-touch` dalını `main`’e merge et; `dist` build; **önce migration 006, sonra API/istemci** deploy et.
-- [ ] Canlıda yeni sürüm smoke testi: özel dağılımlı zincir oluştur, yenile; test PDF indir; telefonda çipe dokunup düzenle/sil.
-- [ ] Dexie v9 ve özel dağılım (`chunk_sizes`) geri dönüş kurallarını (`docs/ROLLBACK.md`) yayından önce bir kez daha oku; kapı sorgusunu not et.
+- [x] `feat/preview-pdf-touch`: `main`’e merge edildi; migration **006 uygulandı** ve istemci deploy edildi (canlı `5a216d5`, build `index-DMjoZMEI.js`). **006 tekrar çalıştırılmaz.**
+- [ ] Canlıda deploy edilmiş sürümün smoke testi: özel dağılımlı zincir oluştur, yenile; test PDF indir; telefonda çipe dokunup düzenle/sil.
+- [ ] Dexie v9 ve özel dağılım (`chunk_sizes`) geri dönüş kurallarını (`docs/ROLLBACK.md`) bir kez daha oku; kapı sorgusunu not et.
 - [ ] `fix/local-recovery`: task/final review sonrası `main`’e merge + `dist` build + deploy (kullanıcı onayıyla).
 
 ---
@@ -384,7 +393,12 @@ Migration yalnızca gerektiğinde bir kez:
 ### 2026-11-29 — Yerel veri kurtarma (`fix/local-recovery`)
 
 - Ne yapıldı: Pull/full sync’te ders (`subject`) veya konu (`topic`) doğal anahtar (`seedKey`) çakışmasında yerel satır silinmeden önce bağlı referanslar kanonik id’ye taşınıyor; push’taki `rekeyRow` ile aynı ortak yardımcı (`applyCanonicalWithRekey`) ve aynı referans kodu (`rekeyReferences.ts`) kullanılıyor. Ayrıca Ayarlar’a **Sorun giderme** kartı ve **Yerel veriyi temizle** düğmesi eklendi: yedek indirme + onay kutusu, yalnızca `kocluk-u-<userId>` silinir, sayfa yenilenir, oturum açık kalır, veriler sunucudan yeniden indirilir. Silme başarısız olursa DB yeniden açılır ve hata gösterilir.
-- Değişen dosyalar / commit: `src/db/sync/queue.ts`, `src/db/sync/rekey.ts`, yeni `src/db/sync/rekeyReferences.ts`, `clock.ts`, `syncUser.ts`, `pull.test.ts` — `8c19d35`; `LocalDataResetPanel.tsx`, `SettingsPage.tsx`, `localDataReset.test.tsx`, `settings.test.tsx` — `4823589` ve `5889087`; `tests/e2e/local-data-reset.spec.ts` — `96364d8`. Dexie şema sürümü, server/API/migration ve yedek şeması değişmedi.
+- Değişen dosyalar / commit (commit’e göre):
+  - `8c19d35` — `src/db/sync/queue.ts`, `src/db/sync/rekey.ts`, yeni `src/db/sync/rekeyReferences.ts`, `src/db/sync/clock.ts`, `src/db/sync/syncUser.ts`, `src/db/sync/pull.test.ts`.
+  - `4823589` + `5889087` — `src/features/settings/LocalDataResetPanel.tsx`, `src/features/settings/SettingsPage.tsx`, `src/features/settings/localDataReset.test.tsx`, `src/features/settings/settings.test.tsx`.
+  - `96364d8` — `tests/e2e/local-data-reset.spec.ts`.
+  - `a1d1747` — `PROGRESS.md`, `docs/superpowers/specs/2026-11-29-local-recovery-design.md`.
+  - Dexie şema sürümü, server/API/migration ve yedek şeması değişmedi.
 - Test sonucu: `npm run typecheck` ✅; Vitest **78 dosya / 920 test** ✅ (38 sn); `npm run build` ✅ (yalnızca mevcut 500 kB chunk uyarısı + `src/lib/zip.ts` için `INEFFECTIVE_DYNAMIC_IMPORT` uyarısı); Playwright **29/29** ✅ (1,1 dk; yeni `local-data-reset` görünürlük/guard testi dahil). `dist/` build sonrası geri alındı, commit edilmedi.
 - Açık kalan: `fix/local-recovery` branch’i `main`’e merge edilmedi; `dist` build + deploy kullanıcı onayına bağlı (istemci-only, migration/API gerekmez). Mevcut bozuk cihazlar bugfix ile onarılmaz; Ayarlar → Sorun giderme → Yerel veriyi temizle kullanılmalı. PHPUnit gerekmedi (sunucu değişmedi).
 

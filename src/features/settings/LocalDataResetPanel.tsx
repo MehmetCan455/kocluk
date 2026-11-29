@@ -10,6 +10,7 @@ import {
   canDeleteUserDbCopy,
   closeActiveDb,
   deleteUserDatabaseCopy,
+  openUserDb,
   userDbName,
 } from '@/db/dbManager';
 import { backupFileName, saveBlob } from '@/lib/zip';
@@ -106,6 +107,8 @@ export function LocalDataResetPanel({
     }
     setBusy('reset');
     setError(null);
+    let closed = false;
+    let deleted = false;
     try {
       // Only this account's copy may be deleted: the legacy `kocluk` database,
       // the test database and any other name are refused before anything is
@@ -119,10 +122,20 @@ export function LocalDataResetPanel({
         throw new Error('Sunucudan yeniden indirmek için internete bağlan.');
       }
       await closeActiveDb();
+      closed = true;
       await deleteUserDatabaseCopy(expected);
+      deleted = true;
       reload();
     } catch (caught: unknown) {
       console.error('Yerel veri silinemedi', caught);
+      // A failed deletion after the connection was closed leaves the app with
+      // no active database, yet the error tells the user to retry. Reopen the
+      // preserved copy so the verification guard can pass again. The copy was
+      // deleted only when `deleted` is true; then the reload itself failed and
+      // reopening must be skipped.
+      if (closed && !deleted) {
+        await openUserDb(userId).catch(() => undefined);
+      }
       setError(resetErrorMessage(caught));
       setBusy(null);
     }

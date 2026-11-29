@@ -96,7 +96,7 @@ test('aktif veritabanı hesabın kopyası değilse silmez ve hata gösterir', as
   expect(getActiveDbOrNull()?.name).toBe(activeBefore);
 });
 
-test('silme zaman aşımına düşerse hata görünür, veri ve sayfa korunur', async () => {
+test('silme zaman aşımına düşerse hata görünür, veri korunur ve yeniden denenebilir', async () => {
   await openUserDb(TEST_AUTH_USER.id);
   vi.mocked(deleteUserDatabaseCopy).mockRejectedValueOnce(
     new LocalCopyDeleteError('timeout', 'Yerel kopya silinemedi.'),
@@ -110,6 +110,31 @@ test('silme zaman aşımına düşerse hata görünür, veri ve sayfa korunur', 
   );
   expect(reload).not.toHaveBeenCalled();
   expect(await Dexie.exists(userDbName(TEST_AUTH_USER.id))).toBe(true);
+  // The connection was closed before the failed delete; the panel must reopen
+  // the preserved copy so the "retry" instruction is actually possible.
+  expect(getActiveDbOrNull()?.name).toBe(userDbName(TEST_AUTH_USER.id));
+
+  // Other tab is gone now: the retry uses the real implementation.
+  await userEvent.click(screen.getByRole('button', { name: 'Temizle' }));
+
+  await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  expect(deleteUserDatabaseCopy).toHaveBeenCalledTimes(2);
+  expect(await Dexie.exists(userDbName(TEST_AUTH_USER.id))).toBe(false);
+  expect(getActiveDbOrNull()).toBeNull();
+});
+
+test('silme başarılı olup yalnızca yenileme başarısızsa veritabanı yeniden açılmaz', async () => {
+  await openUserDb(TEST_AUTH_USER.id);
+  const reload = vi.fn(() => {
+    throw new Error('Sayfa yenilenemedi.');
+  });
+  renderPanel(reload);
+
+  await openConfirmDialog();
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Sayfa yenilenemedi.');
+  expect(getActiveDbOrNull()).toBeNull();
+  expect(await Dexie.exists(userDbName(TEST_AUTH_USER.id))).toBe(false);
 });
 
 test('çevrimdışıyken yerel veri silinmez', async () => {

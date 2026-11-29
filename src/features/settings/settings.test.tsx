@@ -152,3 +152,11 @@ test('özel hex rengi uygular ve saklar', async () => {
     expect((await getSettings()).accent).toBe('#EC4899');
   });
 });
+
+test('sorun giderme paneli yerel veriyi temizleme düğmesini gösterir', async () => {
+  renderApp('/ayarlar');
+  expect(await screen.findByRole('heading', { name: 'Sorun giderme' })).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Yerel veriyi temizle' }),
+  ).toBeInTheDocument();
+});

@@ -8,6 +8,7 @@ import type { AytAlan, GeometryMode } from '@/domain/types';
 import { AccountPanel } from '@/features/account/AccountPanel';
 import { AccentPicker } from './AccentPicker';
 import { InstallGuide } from './InstallGuide';
+import { LocalDataResetPanel } from './LocalDataResetPanel';
 import { StoragePanel } from './StoragePanel';
 import { SubjectVisibility } from './SubjectVisibility';
 
@@ -205,6 +206,7 @@ export function SettingsPage() {
       >
         <BackupPanel onDataChanged={() => setStorageRefreshKey((value) => value + 1)} />
       </Suspense>
+      <LocalDataResetPanel />
       <StoragePanel refreshKey={storageRefreshKey} />
     </div>
   );

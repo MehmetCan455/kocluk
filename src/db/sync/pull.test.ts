@@ -2,8 +2,13 @@ import Dexie from 'dexie';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Attachment, Book, CatalogBook, Photo, Subject, UserBook } from '@/domain/types';
 import { ApiError } from '@/lib/api';
+import { deterministicId } from '@/lib/deterministicId';
 import { SETTINGS_UPDATED_EVENT } from '@/lib/events';
-import { LOCAL_SCOPE } from '@/lib/namespaces';
+import {
+  EXAM_RESULT_NAMESPACE,
+  LOCAL_SCOPE,
+  TOPIC_PROGRESS_NAMESPACE,
+} from '@/lib/namespaces';
 import { KoclukDB } from '../db';
 import { FULL_PATH, PULL_PATH, SYNCED_TABLES } from './constants';
 import { getMeta, setMeta } from './meta';
@@ -12,6 +17,7 @@ import {
   installSyncHooks,
   isApplyingRemote,
   markDead,
+  pendingChanges,
   setApplyingRemote,
   whenQueueIdle,
 } from './queue';
@@ -686,6 +692,247 @@ test('fullSync yalnızca senkron tabloları birleştirir, fotoğraf/ek/eski veri
   expect(await database.syncQueue.get('userBooks:ub-local')).toMatchObject({
     status: 'pending',
   });
+});
+
+test('pull aynı seedKey li kanonik ders, sonuçları ve referansları yeni id ye taşır', async () => {
+  await database.subjects.add(localSubject('s-old', { seedKey: 'tyt-mat' }));
+  await database.topics.add({
+    id: 't-old',
+    subjectId: 's-old',
+    name: 'Türev',
+    order: 1,
+    isCustom: true,
+    createdAt: now(),
+    updatedAt: now(),
+  });
+  await database.examResults.add({
+    id: 'er-old',
+    examId: 'e1',
+    subjectId: 's-old',
+    correct: 10,
+    wrong: 2,
+    blank: 1,
+    net: 9.5,
+    updatedAt: now(),
+  });
+  await database.scheduleRows.add({
+    id: 'row-1',
+    weekId: 'w1',
+    subjectId: 's-old',
+    label: 'Matematik',
+    order: 1,
+    createdAt: now(),
+    updatedAt: now(),
+  });
+  await database.settings.put({ key: 'hiddenSubjects', value: ['s-old'] });
+  await whenQueueIdle();
+  await database.syncQueue.clear();
+
+  const { client } = recordingClient(() => ({
+    changes: [
+      {
+        table: 'subjects',
+        row: serverSubject('s-new', { seedKey: 'tyt-mat', name: 'Matematik (sunucu)' }),
+      },
+    ],
+    nextCursor: 40,
+    hasMore: false,
+  }));
+
+  const result = await pullOnce(database, client);
+  await whenQueueIdle();
+
+  const movedResultId = deterministicId(EXAM_RESULT_NAMESPACE, 'e1:s-new');
+  expect(result.applied).toBe(1);
+  expect(await database.subjects.get('s-old')).toBeUndefined();
+  expect(await database.subjects.get('s-new')).toMatchObject({ name: 'Matematik (sunucu)' });
+  expect(await database.topics.get('t-old')).toMatchObject({ subjectId: 's-new' });
+  expect(await database.examResults.get('er-old')).toBeUndefined();
+  expect(await database.examResults.get(movedResultId)).toMatchObject({
+    examId: 'e1',
+    subjectId: 's-new',
+    net: 9.5,
+  });
+  expect(await database.scheduleRows.get('row-1')).toMatchObject({ subjectId: 's-new' });
+  expect((await database.settings.get('hiddenSubjects'))?.value).toEqual(['s-new']);
+  expect(
+    (await database.examResults.toArray()).filter((row) => row.subjectId === 's-old'),
+  ).toHaveLength(0);
+
+  const queued = (await pendingChanges(database, 1000)).map((row) => row.id).sort();
+  expect(queued).toEqual(
+    [
+      `examResults:${movedResultId}`,
+      'examResults:er-old',
+      'scheduleRows:row-1',
+      'settings:user-1',
+      'topics:t-old',
+    ].sort(),
+  );
+  expect(queued).not.toContain('subjects:s-new');
+});
+
+test('pull aynı seedKey li kanonik konu, not ve konu referanslarını taşır', async () => {
+  await database.subjects.add(localSubject('s1'));
+  await database.topics.add({
+    id: 't-old',
+    seedKey: 'tyt-mat-turev',
+    subjectId: 's1',
+    name: 'Türev',
+    order: 1,
+    isCustom: true,
+    createdAt: now(),
+    updatedAt: now(),
+  });
+  await database.notes.add({
+    topicId: 't-old',
+    contentHtml: '<p>Not</p>',
+    plainText: 'Not',
+    updatedAt: now(),
+  });
+  const oldProgressId = deterministicId(TOPIC_PROGRESS_NAMESPACE, `${LOCAL_SCOPE}:t-old`);
+  await database.topicProgress.add({
+    id: oldProgressId,
+    topicId: 't-old',
+    done: true,
+    doneAt: now(),
+    updatedAt: now(),
+  });
+  await database.scheduleTasks.add({
+    id: 'task-1',
+    weekId: 'w1',
+    rowId: 'row-1',
+    dayIndex: 1,
+    type: 'topic',
+    topicId: 't-old',
+    createdAt: now(),
+    updatedAt: now(),
+  });
+  await database.activityLogs.add({
+    id: 'log-1',
+    type: 'topic_review',
+    topicId: 't-old',
+    source: 'manual',
+    createdAt: now(),
+  });
+  await whenQueueIdle();
+  await database.syncQueue.clear();
+
+  const { client } = recordingClient(() => ({
+    changes: [
+      {
+        table: 'topics',
+        row: {
+          id: 't-new',
+          seedKey: 'tyt-mat-turev',
+          subjectId: 's1',
+          name: 'Türev (sunucu)',
+          order: 1,
+          isCustom: true,
+          createdAt: now(),
+          updatedAt: now(),
+          deletedAt: null,
+        },
+      },
+    ],
+    nextCursor: 41,
+    hasMore: false,
+  }));
+
+  await pullOnce(database, client);
+  await whenQueueIdle();
+
+  const newProgressId = deterministicId(TOPIC_PROGRESS_NAMESPACE, `${LOCAL_SCOPE}:t-new`);
+  expect(await database.topics.get('t-old')).toBeUndefined();
+  expect(await database.topics.get('t-new')).toMatchObject({ name: 'Türev (sunucu)' });
+  expect(await database.notes.get('t-old')).toBeUndefined();
+  expect(await database.notes.get('t-new')).toMatchObject({
+    topicId: 't-new',
+    plainText: 'Not',
+  });
+  expect(await database.topicProgress.get(oldProgressId)).toBeUndefined();
+  expect(await database.topicProgress.get(newProgressId)).toMatchObject({
+    topicId: 't-new',
+    done: true,
+  });
+  expect(await database.scheduleTasks.get('task-1')).toMatchObject({ topicId: 't-new' });
+  expect(await database.activityLogs.get('log-1')).toMatchObject({ topicId: 't-new' });
+});
+
+test('pull bekleyen yerel dersin referanslarını rekey etmeden korur', async () => {
+  await database.subjects.add(localSubject('s-old', { seedKey: 'tyt-mat', name: 'Yerel' }));
+  await database.examResults.add({
+    id: 'er-old',
+    examId: 'e1',
+    subjectId: 's-old',
+    correct: 10,
+    wrong: 2,
+    blank: 1,
+    net: 9.5,
+    updatedAt: now(),
+  });
+  await whenQueueIdle();
+
+  const { client } = recordingClient(() => ({
+    changes: [
+      {
+        table: 'subjects',
+        row: serverSubject('s-new', { seedKey: 'tyt-mat', name: 'Sunucu' }),
+      },
+    ],
+    nextCursor: 42,
+    hasMore: false,
+  }));
+
+  const result = await pullOnce(database, client);
+
+  expect(result.applied).toBe(0);
+  expect(await database.subjects.get('s-old')).toMatchObject({ name: 'Yerel' });
+  expect(await database.subjects.get('s-new')).toBeUndefined();
+  expect(await database.examResults.get('er-old')).toMatchObject({ subjectId: 's-old' });
+});
+
+test('pull yerel tombstone dersin sonuçlarını kanonik derse taşır', async () => {
+  await database.subjects.add(
+    localSubject('s-old', { seedKey: 'tyt-mat', deletedAt: now() }),
+  );
+  await database.examResults.add({
+    id: 'er-old',
+    examId: 'e1',
+    subjectId: 's-old',
+    correct: 10,
+    wrong: 2,
+    blank: 1,
+    net: 9.5,
+    updatedAt: now(),
+  });
+  await whenQueueIdle();
+  await database.syncQueue.clear();
+
+  const { client } = recordingClient(() => ({
+    changes: [
+      {
+        table: 'subjects',
+        row: serverSubject('s-new', { seedKey: 'tyt-mat', name: 'Sunucu' }),
+      },
+    ],
+    nextCursor: 43,
+    hasMore: false,
+  }));
+
+  const result = await pullOnce(database, client);
+  await whenQueueIdle();
+
+  const movedResultId = deterministicId(EXAM_RESULT_NAMESPACE, 'e1:s-new');
+  expect(result.applied).toBe(1);
+  expect(await database.subjects.get('s-old')).toBeUndefined();
+  expect(await database.examResults.get(movedResultId)).toMatchObject({
+    subjectId: 's-new',
+    net: 9.5,
+  });
+  expect(
+    (await database.examResults.toArray()).filter((row) => row.subjectId === 's-old'),
+  ).toHaveLength(0);
 });
 
 test('eksik tablo içeren tam çekme reddedilir, hiçbir satır yazılmaz', async () => {

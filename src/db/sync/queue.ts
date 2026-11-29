@@ -4,6 +4,7 @@ import type { SyncQueueRow } from '@/domain/types';
 import { notifySettingsUpdated } from '@/lib/events';
 import { LOCAL_SCOPE } from '@/lib/namespaces';
 import type { KoclukDB } from '../db';
+import { nextTimestamp } from './clock';
 import {
   ACCOUNT_SETTINGS,
   MAX_PUSH_ATTEMPTS,
@@ -14,9 +15,20 @@ import {
   SYNC_TABLES_WITH_UPDATED_AT,
   apiRowId,
   queueRowId,
-  userIdFromDatabaseName,
   type SyncedTable,
 } from './constants';
+import {
+  rekeyScheduleWeekReferences,
+  rekeyStores,
+  rekeySubjectReferences,
+  rekeyTopicReferences,
+  rekeyUserBookReferences,
+  type QueuedReference,
+} from './rekeyReferences';
+import { setSyncUserId, syncUserId } from './syncUser';
+
+export { nextTimestamp };
+export { syncUserId };
 
 /**
  * Local write queue (design §9.2).
@@ -123,21 +135,7 @@ function isRemoteTransaction(transaction: Transaction): boolean {
   return false;
 }
 
-let lastIssuedAt = 0;
-
-/**
- * Monotonic ISO timestamp for local mutations and queue bookkeeping. Two
- * writes in the same millisecond still get distinct values, so a queue row
- * written during a push can never be mistaken for the version being pushed.
- */
-export function nextTimestamp(): string {
-  const current = Date.now();
-  lastIssuedAt = current > lastIssuedAt ? current : lastIssuedAt + 1;
-  return new Date(lastIssuedAt).toISOString();
-}
-
 const installedHooks = new WeakSet<KoclukDB>();
-const syncUserIds = new WeakMap<KoclukDB, string>();
 const transactionWrites = new WeakMap<Transaction, Map<string, PendingQueueWrite>>();
 
 /**
@@ -195,7 +193,7 @@ export function installSyncHooks(
     return;
   }
   installedHooks.add(db);
-  syncUserIds.set(db, userId);
+  setSyncUserId(db, userId);
   setSettingsSyncEnabled(db, options.settingsSyncEnabled ?? true);
 
   for (const table of SYNCED_TABLES) {
@@ -205,11 +203,6 @@ export function installSyncHooks(
       installTableHooks(db, table);
     }
   }
-}
-
-/** Account id of an installed database, falling back to its name. */
-export function syncUserId(db: KoclukDB): string | null {
-  return syncUserIds.get(db) ?? userIdFromDatabaseName(db.name);
 }
 
 /**
@@ -544,6 +537,50 @@ export async function discardDeadLetter(
 }
 
 /**
+ * Applies a canonical row under its own identity and repairs every local
+ * reference to `oldId`, queueing the rewritten rows. The caller must have
+ * opened a `rw` transaction over `rekeyStores(db)` and called
+ * `markRemoteTransaction(transaction)`; this helper never opens a transaction
+ * of its own, so the canonical row and the repairs commit atomically.
+ */
+export async function applyCanonicalWithRekey(
+  db: KoclukDB,
+  table: SyncedTable,
+  oldId: string,
+  canonicalRow: Record<string, unknown>,
+): Promise<void> {
+  const newId = apiRowId(table, canonicalRow);
+  if (newId === null) {
+    throw new Error('Kanonik satır kimliği bulunamadı');
+  }
+
+  const writes: QueuedReference[] = [];
+  await db.table(table).delete(oldId);
+  await putServerRow(db, table, canonicalRow);
+
+  switch (table) {
+    case 'subjects':
+      await rekeySubjectReferences(db, oldId, newId, writes);
+      break;
+    case 'topics':
+      await rekeyTopicReferences(db, oldId, newId, writes);
+      break;
+    case 'userBooks':
+      await rekeyUserBookReferences(db, oldId, newId, writes);
+      break;
+    case 'scheduleWeeks':
+      await rekeyScheduleWeekReferences(db, oldId, newId, writes);
+      break;
+    default:
+      break;
+  }
+
+  for (const write of writes) {
+    await enqueueChangeInTransaction(db, write.table, write.rowId, write.op);
+  }
+}
+
+/**
  * Writes a canonical server row locally without re-enqueueing it (used by push
  * conflicts, pull and full sync). `null` optional values become absent fields
  * so tombstones and optional columns match the local row shape.
@@ -572,7 +609,12 @@ export async function applyServerRow(
   }
 
   const store = table === 'settings' ? db.settings : db.table(table);
-  const applied = await db.transaction('rw', [store, db.syncQueue], async (transaction) => {
+  // Subject/topic conflicts rekey every reference, so the repair needs the
+  // whole reference graph in one transaction; other tables keep the minimal
+  // scope.
+  const extended = table === 'subjects' || table === 'topics';
+  const stores = extended ? rekeyStores(db) : [store, db.syncQueue];
+  const applied = await db.transaction('rw', stores, async (transaction) => {
     if (options.skipIfPending) {
       const identity = apiRowId(table, row);
       if (identity !== null) {
@@ -586,7 +628,7 @@ export async function applyServerRow(
       // A local row with the same natural key under another id (usually a
       // tombstone) occupies Dexie's unique index. If the user has an
       // unresolved change there, keep it; otherwise the server row wins and
-      // putServerRow removes the stale local row.
+      // the stale local row is replaced.
       const natural = naturalKeyOf(table, row);
       if (natural !== null) {
         const conflicting = (await db.table(table)
@@ -606,6 +648,15 @@ export async function applyServerRow(
     }
 
     markRemoteTransaction(transaction);
+
+    if (extended) {
+      const conflictId = await findNaturalKeyConflict(db, table, row);
+      if (conflictId !== null) {
+        await applyCanonicalWithRekey(db, table, conflictId, row);
+        return true;
+      }
+    }
+
     await putServerRow(db, table, row);
     return true;
   });
@@ -625,6 +676,33 @@ async function isProtectedQueueRow(
 ): Promise<boolean> {
   const queued = await db.syncQueue.get(queueRowId(table, rowId));
   return queued?.status === 'pending' || queued?.status === 'dead';
+}
+
+/** Aktif gelen satırla aynı doğal anahtarı tutan, korumasız ve farklı id'li yerel satır. */
+async function findNaturalKeyConflict(
+  db: KoclukDB,
+  table: SyncedTable,
+  row: Record<string, unknown>,
+): Promise<string | null> {
+  const natural = naturalKeyOf(table, row);
+  if (natural === null) return null;
+  const incomingActive = row.deletedAt === undefined || row.deletedAt === null;
+  if (!incomingActive) return null;
+
+  const incomingId = apiRowId(table, row);
+  const conflicting = (await db.table(table)
+    .where(natural.field)
+    .equals(natural.value)
+    .toArray()) as Array<Record<string, unknown>>;
+
+  for (const local of conflicting) {
+    const localId = apiRowId(table, local);
+    if (localId === null || localId === incomingId) continue;
+    // Korunan satır mevcut davranışla ele alınır: pull atlar, push hata verir.
+    if (await isProtectedQueueRow(db, table, localId)) continue;
+    return localId;
+  }
+  return null;
 }
 
 function naturalKeyOf(

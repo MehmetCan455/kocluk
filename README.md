@@ -179,9 +179,15 @@ npx playwright install chromium
 - İşlenen veriler: e-posta, görünen ad, şifre özeti, oturum/teknik kayıtlar,
   çalışma verileri (kitaplar, plan, konular, denemeler, notlar). Fotoğraflar ve
   ekler yalnızca cihazda kalır.
-- Veriler Türkiye'deki Natro sunucularında (İstanbul) tutulur; yurt dışına
-  aktarım, reklam, analitik veya üçüncü taraf izleme yoktur.
-- Kayıt sırasında aydınlatma metni onayı alınır; sürüm ve zaman saklanır.
+- Veriler Türkiye'deki Natro sunucularında (İstanbul) tutulur; reklam,
+  analitik veya üçüncü taraf izleme yoktur. Günlük bildirim açıksa cihazın
+  tarayıcısının ürettiği teknik push abonelik adresi (endpoint), yalnızca boş
+  push isteğini iletmek üzere Google (FCM), Apple, Mozilla, Microsoft veya
+  Samsung push servislerine yurt dışına gönderilir. Bildirim metni, sınav
+  adı/tarihi ve çalışma verileri bu servislere gitmez.
+- Kayıt sırasında aydınlatma metni onayı alınır; `privacy_version`
+  **2026-12-05** ve onay zamanı saklanır. Bu bölüm özettir; esas ve güncel
+  metin uygulama içindeki aydınlatma metnidir (`/#/gizlilik`).
 - Haklar: verilere erişme, düzeltme, silme, itiraz ve taşınabilir kopya.
   Ayarlar → Güvenlik'ten JSON indirebilir, hesabını silebilirsin.
 - Hesap silindiğinde kullanıcı satırları, oturumlar ve bağlı kayıtlar silinir;

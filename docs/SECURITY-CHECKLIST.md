@@ -376,11 +376,12 @@ Açık güvenlik bulguları:
       türetilir, ayrıca saklanmaz. VAPID `sub` alanı `mailto:` değil,
       `https://zirveacademy.com`.
 - [x] Abonelik endpoint'i https, port yok/443, kullanıcı bilgisi yok ve push
-      servisi allowlist'inde (`fcm.googleapis.com`,
+      servisi allowlist'inde olmalı: `fcm.googleapis.com`,
       `push.services.mozilla.com`, `updates.push.services.mozilla.com`,
-      `web.push.apple.com`, `push.samsungosp.com`, `notify.windows.com`,
-      `wns2-*.notify.windows.com`) olmalı; bilinmeyen host `validation_failed`
-      ile reddedilir (SSRF koruması).
+      `web.push.apple.com`, `push.samsungosp.com`, `notify.windows.com` ve
+      alt alan adları (`*.notify.windows.com`, örn.
+      `wns2-*.notify.windows.com`). Bilinmeyen host `validation_failed` ile
+      reddedilir (SSRF koruması).
 - [x] Push **payload'sızdır**; yalnızca boş push isteği gider, sınav adı/tarihi
       cihazda kalır. `p256dh`/`auth` saklanmaz (KVKK veri minimizasyonu).
       `Topic: yks-daily`, TTL Türkiye saatiyle gece yarısına kadardır.

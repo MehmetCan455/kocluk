@@ -168,8 +168,9 @@ yapılır.
 - **Android/Chrome ve masaüstü:** Kurulu uygulamada veya sekmede çalışır.
 - **"Örnek bildirim göster":** Yalnızca o cihazda gösterir; sunucudan test
   push'u gönderilmez.
-- **Metin:** `{sınav adı} için {N} gün kaldı`; sınav günü "Bugün sınav günü.
-  Başarılar!".
+- **Metin:** Başlık `{sınav adı} için {N} gün kaldı`, gövde "Bugünkü planına
+  bir göz at."; sınav günü başlık "Bugün sınav günü. Başarılar!", gövde sınav
+  adı. Metin cihazda üretilir.
 - **Kapatma:** Anahtar kapatılınca cihaz aboneliği silinir; çıkışta ve hesap
   değişiminde de eski hesabın bildirimi kesilir.
 

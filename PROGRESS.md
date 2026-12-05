@@ -42,7 +42,17 @@
 > `https://zirveacademy.com/` HTML'indeki `assets/index-*.js` ile yerel
 > `dist/index.html` içindeki hash'i karşılaştır.
 
-### Son doğrulama (2026-11-29)
+### Son doğrulama (2026-12-05)
+
+- `npm run typecheck` ✅
+- Vitest: **86 dosya / 980 test** ✅
+- `npm run build` ✅ (bilinen 500 kB chunk boyutu uyarısı + `src/lib/zip.ts` için `INEFFECTIVE_DYNAMIC_IMPORT` uyarısı); `dist/sw.js` `importScripts("push-sw.js")` içerir, `dist/push-sw.js` üretildi
+- Playwright (pwa + auth-sync + responsive): **14/14** ✅
+- PHPUnit: yerelde PHP/MariaDB yok; CI `api` işine bırakıldı
+- Dexie şema sürümü **9** (değişmedi); yeni migration **007** canlıda henüz uygulanmadı
+- Canlı sunucu kontrolü bu oturumda yapılmadı; `feat/gunluk-bildirim` deploy bekliyor
+
+### Önceki doğrulama (2026-11-29 — tarihsel anlık görüntü)
 
 - `npm run typecheck` ✅
 - Vitest: **78 dosya / 920 test** ✅
@@ -51,7 +61,7 @@
 - Dexie şema sürümü **9** (değişmedi); API/migration değişmedi
 - Bu oturumda canlı sunucu kontrolü yapılmadı; canlı build/migration değerleri yukarıdaki tabloda durum bilgisi olarak duruyor
 
-### Önceki doğrulama (2026-11-28 — tarihsel anlık görüntü)
+### Daha önceki doğrulama (2026-11-28 — tarihsel anlık görüntü)
 
 - `npm run typecheck` ✅
 - Vitest: **77 dosya / 907 test** ✅

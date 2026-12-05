@@ -268,7 +268,7 @@ Migration yalnızca gerektiğinde bir kez:
 9. Kullanıcıya ne değiştiğini kısa ve net anlat.
 10. Bu dosyaya oturum kaydı ekle.
 
-**Geri dönüş:** Sorun olursa cPanel'den önceki commit'i deploy et. DB değiştiyse önce yedek al; gerekirse yedeği geri yükle. `docs/ROLLBACK.md` genel yöntemi anlatır ama tarihseldir.
+**Geri dönüş:** Sorun olursa cPanel'den önceki commit'i deploy et. Migration **007 additive**'tir; tabloyu silme, kullanılmadan kalabilir. DB'yi yedekten geri yükleme yalnızca veri bozulması/kaybı varsa yapılır; normal geri dönüşte yedekten dönmek aradaki kullanıcı verisini kaybettirir. `docs/ROLLBACK.md` genel yöntemi ve "Push (007) geri dönüşü"nü anlatır.
 
 ---
 

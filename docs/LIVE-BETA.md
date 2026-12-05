@@ -1,9 +1,11 @@
 # Canlı Kapalı Beta — 10 Kişilik Yayın Runbook'u
 
 Amaç: staging/subdomain olmadan, `zirveacademy.com` üzerinde davet kodlu
-kapalı beta. Veri Natro MariaDB'de (Türkiye) kalır; Supabase/yurt dışı servis
-yoktur. Hukukçu onayı bu ölçek için zorunlu değildir; temel aydınlatma/rıza,
-silme ve veri indirme akışları uygulamada vardır.
+kapalı beta. Veri Natro MariaDB'de (Türkiye) kalır; Supabase yoktur. Bildirim
+açıksa yalnızca tarayıcının ürettiği abonelik ucu Google/Apple/Mozilla/Microsoft
+push servislerine yurt dışına gider; bildirim metni ve sınav verisi gitmez.
+Hukukçu onayı bu ölçek için zorunlu değildir; temel aydınlatma/rıza, silme ve
+veri indirme akışları uygulamada vardır.
 
 ## 0. Ön koşullar
 

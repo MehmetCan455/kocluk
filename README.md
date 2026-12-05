@@ -182,8 +182,8 @@ npx playwright install chromium
 - Veriler Türkiye'deki Natro sunucularında (İstanbul) tutulur; reklam,
   analitik veya üçüncü taraf izleme yoktur. Günlük bildirim açıksa cihazın
   tarayıcısının ürettiği teknik push abonelik adresi (endpoint), yalnızca boş
-  push isteğini iletmek üzere Google (FCM), Apple, Mozilla, Microsoft veya
-  Samsung push servislerine yurt dışına gönderilir. Bildirim metni, sınav
+  push isteğini iletmek üzere Google (FCM), Apple, Mozilla veya Microsoft push
+  servislerine yurt dışına gönderilir. Bildirim metni, sınav
   adı/tarihi ve çalışma verileri bu servislere gitmez.
 - Kayıt sırasında aydınlatma metni onayı alınır; `privacy_version`
   **2026-12-05** ve onay zamanı saklanır. Bu bölüm özettir; esas ve güncel
@@ -401,7 +401,9 @@ dosyası; yeni API rotalarını henüz deploy etme). Sonra cPanel → **Cron Job
 ile bir kez veya Terminal'de:
 
 ```bash
-/usr/local/bin/php /home/u2964068/public_html/api/bin/migrate.php
+KOCLUK_CONFIG=/home/u2964068/kocluk-config.php \
+  /usr/local/bin/php /home/u2964068/public_html/api/bin/migrate.php \
+  >> /home/u2964068/kocluk-migrate.log 2>&1
 ```
 
 Migration idempotenttir; tekrar çalışması zarar vermez. Logda hata varsa dur ve
@@ -536,8 +538,13 @@ sayesinde `dist/` dosyaları checkout sırasında satır sonu dönüşümüne u�
 
 ```bash
 KOCLUK_CONFIG=/home/u2964068/kocluk-config.php \
-  /usr/local/bin/php /home/u2964068/public_html/api/bin/migrate.php
+  /usr/local/bin/php /home/u2964068/public_html/api/bin/migrate.php \
+  >> /home/u2964068/kocluk-migrate.log 2>&1
 ```
+
+   İlk kurulumda henüz kullanıcı yoktur; bu deploy → migration sırası güvenlidir.
+   **Mevcut** bir kurulumda yeni migration varsa önce migration uygulanır
+   ("Her yayında" 4).
 
 6. cPanel → **Cron Jobs** ile günlük yedeği ekle (yukarıdaki komut).
 7. AutoSSL/HTTPS, SPF/DKIM ve `no-reply@zirveacademy.com` SMTP ayarlarını
@@ -550,11 +557,24 @@ KOCLUK_CONFIG=/home/u2964068/kocluk-config.php \
 1. Kaynak dalda `npm run build`; `dist/` değişikliklerini commit et.
 2. Testleri çalıştır; staging smoke'unu doğrula.
 3. Canlı yedeğini al.
-4. `main`'e merge/push et.
-5. cPanel → Git Version Control → **Update from Remote** → **Deploy HEAD
+4. **Yeni migration varsa önce onu uygula.** `api/migrations/` altındaki yeni
+   SQL dosyasını cPanel File Manager ile
+   `/home/u2964068/public_html/api/migrations/` altına yükle; yeni API'yi henüz
+   deploy etme. Sonra:
+
+   ```bash
+   KOCLUK_CONFIG=/home/u2964068/kocluk-config.php \
+     /usr/local/bin/php /home/u2964068/public_html/api/bin/migrate.php \
+     >> /home/u2964068/kocluk-migrate.log 2>&1
+   ```
+
+   Logda hata varsa dur. Ayrıntı: "Günlük bildirim" → 2. Migration 007.
+5. `main`'e merge/push et.
+6. cPanel → Git Version Control → **Update from Remote** → **Deploy HEAD
    Commit**.
-6. Gerekliyse migration çalıştır; `/api/health` ve logları kontrol et.
-7. Sorun varsa `docs/ROLLBACK.md`.
+7. Bildirim cron'u varsa `--dry-run` ve `/api/notifications/config` smoke'unu
+   yap; `/api/health` ve logları kontrol et.
+8. Sorun varsa `docs/ROLLBACK.md` (push tablosu için "Push (007) geri dönüşü").
 
 ### GitHub Pages (eski/opsiyonel)
 

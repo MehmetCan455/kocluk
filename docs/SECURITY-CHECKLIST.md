@@ -291,7 +291,9 @@ Açık güvenlik bulguları:
 - [x] Veri indirme JSON; şifre özeti/token yok.
 - [x] Fotoğraflar/ekler yalnızca cihazda; sunucuya yüklenmez.
 - [x] Analitik, reklam, üçüncü taraf izleme yok.
-- [x] Veri Türkiye'de (Natro İstanbul); yurt dışı aktarım yok.
+- [x] Veri Türkiye'de (Natro İstanbul). Bildirim açıksa yalnızca tarayıcının
+      ürettiği abonelik ucu yurt dışı push servislerine gider; bildirim metni/
+      sınav verisi gitmez.
 - [ ] **Blocker:** Aydınlatma metni hukuki incelemeden geçti; veri sorumlusu,
       iletişim ve saklama süreleri onaylandı.
 - [ ] **Blocker:** İhlal müdahale planı, 72 saat bildirim sorumlusu ve iletişim
@@ -378,7 +380,7 @@ Açık güvenlik bulguları:
 - [x] Abonelik endpoint'i https, port yok/443, kullanıcı bilgisi yok ve push
       servisi allowlist'inde olmalı: `fcm.googleapis.com`,
       `push.services.mozilla.com`, `updates.push.services.mozilla.com`,
-      `web.push.apple.com`, `push.samsungosp.com`, `notify.windows.com` ve
+      `web.push.apple.com`, `notify.windows.com` ve
       alt alan adları (`*.notify.windows.com`, örn.
       `wns2-*.notify.windows.com`). Bilinmeyen host `validation_failed` ile
       reddedilir (SSRF koruması).

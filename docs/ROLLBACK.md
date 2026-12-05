@@ -11,6 +11,18 @@
 Bu nokta, kitaplar sayfa bazlı modele geçmeden önceki son canlı sürümdür.
 Yeni çalışma sırasında bir sorun olursa aşağıdaki komutlarla geri dönülebilir.
 
+## Push (007) geri dönüşü
+
+Migration **007** yalnızca `push_subscriptions` tablosunu oluşturur; mevcut
+tabloları değiştirmez. Normal geri dönüşte:
+
+1. Saatlik `api/bin/notifications.php` cron'unu cPanel → Cron Jobs'tan kaldır.
+2. İstemciyi (`dist/`) önceki commit'e döndür.
+3. `push_subscriptions` tablosunu **silme**; kullanılmadan kalabilir.
+4. DB'yi yedekten geri yükleme yalnızca veri bozulması/kaybı varsa yapılır.
+
+Ayrıntılı canlı sıra: `docs/LIVE-BETA.md` §7.
+
 ## Eski sürümü yerelde açmak
 
 Tek komut:

@@ -21,7 +21,6 @@ final class PushEndpoint
         'updates.push.services.mozilla.com',
         'push.services.mozilla.com',
         'web.push.apple.com',
-        'push.samsungosp.com',
         'notify.windows.com',
     ];
 

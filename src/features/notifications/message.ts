@@ -11,6 +11,7 @@ export interface DailyMessage {
 }
 
 const ISTANBUL = 'Europe/Istanbul';
+const TITLE = 'Zirve';
 
 /** The current Europe/Istanbul calendar day as `YYYY-MM-DD`. */
 export function istanbulDateKey(now: Date): string {
@@ -58,7 +59,7 @@ export function buildDailyMessage(
 ): DailyMessage {
   if (!config) {
     return {
-      title: 'YKS geri sayımı',
+      title: TITLE,
       body: "Sınav tarihini Ayarlar'dan güncelle.",
     };
   }
@@ -67,22 +68,25 @@ export function buildDailyMessage(
 
   if (days === null) {
     return {
-      title: 'YKS geri sayımı',
+      title: TITLE,
       body: "Sınav tarihini Ayarlar'dan güncelle.",
     };
   }
   if (days === 0) {
-    return { title: 'Bugün sınav günü. Başarılar!', body: config.examName };
+    return {
+      title: TITLE,
+      body: `Bugün sınav günü. Başarılar! ${config.examName}`,
+    };
   }
   if (days < 0) {
     return {
-      title: 'YKS geri sayımı',
+      title: TITLE,
       body: "Sınav tarihi geçmiş görünüyor; Ayarlar'dan güncelle.",
     };
   }
 
   return {
-    title: `${days} gün kaldı · ${config.examName}`,
-    body: 'Bugünkü planına bir göz at.',
+    title: TITLE,
+    body: `${config.examName} için ${days} gün kaldı. Bugünkü planına bir göz at.`,
   };
 }

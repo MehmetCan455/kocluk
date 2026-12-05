@@ -95,7 +95,10 @@ test('TSİ sınırı ve metin service worker tarafında da aynı', () => {
   expect(api.istanbulDateKey(now)).toBe('2026-12-05');
   expect(api.daysUntilExam('2027-06-19', now)).toBe(196);
   expect(api.buildDailyMessage({ examName: 'YKS 2027', examDate: '2027-06-19' }, now))
-    .toEqual({ title: '196 gün kaldı · YKS 2027', body: 'Bugünkü planına bir göz at.' });
+    .toEqual({
+      title: 'Zirve',
+      body: 'YKS 2027 için 196 gün kaldı. Bugünkü planına bir göz at.',
+    });
 });
 
 test('sıfır, geçmiş ve geçersiz tarih kuralları message.ts ile aynı', () => {
@@ -105,19 +108,22 @@ test('sıfır, geçmiş ve geçersiz tarih kuralları message.ts ile aynı', () 
   expect(api.istanbulDateKey(new Date('2026-12-05T20:59:00Z'))).toBe('2026-12-05');
   expect(api.istanbulDateKey(new Date('2026-12-05T21:00:00Z'))).toBe('2026-12-06');
   expect(api.buildDailyMessage({ examName: 'YKS 2027', examDate: '2026-12-05' }, now))
-    .toEqual({ title: 'Bugün sınav günü. Başarılar!', body: 'YKS 2027' });
+    .toEqual({
+      title: 'Zirve',
+      body: 'Bugün sınav günü. Başarılar! YKS 2027',
+    });
   expect(api.buildDailyMessage({ examName: 'YKS 2027', examDate: '2026-12-04' }, now))
     .toEqual({
-      title: 'YKS geri sayımı',
+      title: 'Zirve',
       body: "Sınav tarihi geçmiş görünüyor; Ayarlar'dan güncelle.",
     });
   expect(api.buildDailyMessage(null, now)).toEqual({
-    title: 'YKS geri sayımı',
+    title: 'Zirve',
     body: "Sınav tarihini Ayarlar'dan güncelle.",
   });
   expect(api.daysUntilExam('2026-02-30', now)).toBeNull();
   expect(api.buildDailyMessage({ examName: 'YKS 2027', examDate: 'bozuk' }, now)).toEqual({
-    title: 'YKS geri sayımı',
+    title: 'Zirve',
     body: "Sınav tarihini Ayarlar'dan güncelle.",
   });
 });
@@ -139,7 +145,7 @@ test('push olayı kayıt okunamasa bile kapsam ikonlu bildirim gösterir', async
   await pending;
 
   expect(calls).toHaveLength(1);
-  expect(calls[0].title).toBe('YKS geri sayımı');
+  expect(calls[0].title).toBe('Zirve');
   expect(calls[0].options).toMatchObject({
     body: "Sınav tarihini Ayarlar'dan güncelle.",
     icon: `${SCOPE}pwa-192x192.png`,
@@ -174,9 +180,9 @@ test('push olayı kayıttaki sınav bilgisinden geri sayım metni üretir', asyn
   await pending;
 
   expect(calls).toHaveLength(1);
-  expect(calls[0].title).toMatch(/^\d+ gün kaldı · YKS 2027$/);
+  expect(calls[0].title).toBe('Zirve');
   expect(calls[0].options).toMatchObject({
-    body: 'Bugünkü planına bir göz at.',
+    body: expect.stringMatching(/^YKS 2027 için \d+ gün kaldı\. Bugünkü planına bir göz at\.$/),
     icon: `${SCOPE}pwa-192x192.png`,
     tag: 'yks-daily',
     data: { url: SCOPE },
@@ -202,7 +208,7 @@ test('normal bildirim hata verirse genel bildirimle yedeklenir', async () => {
   await pending;
 
   expect(showNotification).toHaveBeenCalledTimes(2);
-  expect(calls[1].title).toBe('YKS geri sayımı');
+  expect(calls[1].title).toBe('Zirve');
   expect(calls[1].options).toMatchObject({
     body: 'Sınava kalan günü görmek için uygulamayı aç.',
     tag: 'yks-daily',

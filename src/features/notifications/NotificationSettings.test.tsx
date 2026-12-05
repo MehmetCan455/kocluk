@@ -279,8 +279,11 @@ test('örnek bildirim yalnızca cihazda gösterilir', async () => {
 
   await waitFor(() => {
     expect(push?.showNotification).toHaveBeenCalledWith(
-      expect.stringContaining('196 gün kaldı · YKS 2027'),
-      expect.objectContaining({ tag: 'yks-daily-preview' }),
+      'Zirve',
+      expect.objectContaining({
+        body: expect.stringContaining('196 gün kaldı'),
+        tag: 'yks-daily-preview',
+      }),
     );
   });
   expect(mockApi.callsTo('POST', '/api/notifications/subscribe')).toHaveLength(0);

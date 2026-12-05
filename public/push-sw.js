@@ -16,7 +16,7 @@ const NOTIFY_KEY = 'exam';
 
 const ISTANBUL = 'Europe/Istanbul';
 const NOTIFICATION_TAG = 'yks-daily';
-const FALLBACK_TITLE = 'YKS geri sayımı';
+const FALLBACK_TITLE = 'Zirve';
 const FALLBACK_BODY = 'Sınava kalan günü görmek için uygulamayı aç.';
 const MISSING_CONFIG_BODY = "Sınav tarihini Ayarlar'dan güncelle.";
 
@@ -129,7 +129,10 @@ function buildDailyMessage(config, now) {
     return { title: FALLBACK_TITLE, body: MISSING_CONFIG_BODY };
   }
   if (days === 0) {
-    return { title: 'Bugün sınav günü. Başarılar!', body: config.examName };
+    return {
+      title: FALLBACK_TITLE,
+      body: `Bugün sınav günü. Başarılar! ${config.examName}`,
+    };
   }
   if (days < 0) {
     return {
@@ -139,8 +142,8 @@ function buildDailyMessage(config, now) {
   }
 
   return {
-    title: `${days} gün kaldı · ${config.examName}`,
-    body: 'Bugünkü planına bir göz at.',
+    title: FALLBACK_TITLE,
+    body: `${config.examName} için ${days} gün kaldı. Bugünkü planına bir göz at.`,
   };
 }
 

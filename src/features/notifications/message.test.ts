@@ -16,16 +16,19 @@ test('gün farkını ve metni üretir', () => {
   expect(
     buildDailyMessage({ examName: 'YKS 2027', examDate: '2027-06-19' }, now),
   ).toEqual({
-    title: '196 gün kaldı · YKS 2027',
-    body: 'Bugünkü planına bir göz at.',
+    title: 'Zirve',
+    body: 'YKS 2027 için 196 gün kaldı. Bugünkü planına bir göz at.',
   });
   expect(
-    buildDailyMessage({ examName: 'YKS 2027', examDate: '2026-12-05' }, now).title,
-  ).toBe('Bugün sınav günü. Başarılar!');
+    buildDailyMessage({ examName: 'YKS 2027', examDate: '2026-12-05' }, now),
+  ).toEqual({
+    title: 'Zirve',
+    body: 'Bugün sınav günü. Başarılar! YKS 2027',
+  });
   expect(
     buildDailyMessage({ examName: 'YKS 2027', examDate: '2026-12-04' }, now).body,
   ).toBe("Sınav tarihi geçmiş görünüyor; Ayarlar'dan güncelle.");
-  expect(buildDailyMessage(null, now).title).toBe('YKS geri sayımı');
+  expect(buildDailyMessage(null, now).title).toBe('Zirve');
 });
 
 test('yarın ve geçmiş tarihleri doğru sayar', () => {
@@ -34,7 +37,7 @@ test('yarın ve geçmiş tarihleri doğru sayar', () => {
   expect(daysUntilExam('2026-12-04', now)).toBe(-1);
   expect(
     buildDailyMessage({ examName: 'YKS 2027', examDate: '2026-12-06' }, now).body,
-  ).toBe('Bugünkü planına bir göz at.');
+  ).toBe('YKS 2027 için 1 gün kaldı. Bugünkü planına bir göz at.');
 });
 
 test('geçersiz sınav tarihi null döner ve genel metne düşer', () => {
@@ -45,7 +48,7 @@ test('geçersiz sınav tarihi null döner ve genel metne düşer', () => {
   expect(
     buildDailyMessage({ examName: 'YKS 2027', examDate: '2026-02-30' }, now),
   ).toEqual({
-    title: 'YKS geri sayımı',
+    title: 'Zirve',
     body: "Sınav tarihini Ayarlar'dan güncelle.",
   });
 });

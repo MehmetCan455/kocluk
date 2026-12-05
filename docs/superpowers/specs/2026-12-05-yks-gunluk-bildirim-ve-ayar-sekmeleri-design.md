@@ -23,7 +23,7 @@ bölümü gösteren sekmelere ayrılacak.
 - Açıldığında cihaz başına Web Push aboneliği; uygulama kapalıyken günde bir bildirim.
 - Bildirim saati seçimi (varsayılan 20:00). Saat yalnızca "20:00" gibi gösterilir;
   "TSİ" etiketi arayüzde yazılmaz. Zamanlama arka planda Europe/Istanbul'a göre yapılır.
-- Bildirim metni: `{N} gün kaldı · {examName}`; sınav günü "Bugün sınav günü. Başarılar!".
+- Bildirim metni: başlık `Zirve`, gövde `{examName} için {N} gün kaldı. Bugünkü planına bir göz at.`; sınav günü başlık `Zirve`, gövde `Bugün sınav günü. Başarılar! {examName}`.
 - Ayarlar sayfasını sekmelere ayırmak: Hesap, Güvenlik, Sınav, Bildirimler, Veriler,
   Uygulama. Yalnızca seçili sekmenin içeriği DOM'da ve görünür olacak.
 - Mevcut PWA kurulumu, çevrimdışı açılış ve sürüm güncelleme bildirimi bozulmayacak.
@@ -100,8 +100,8 @@ Service worker, `zirve-notify` IndexedDB'sindeki `{ examName, examDate, userId }
 kaydını okur. Bugünü Europe/Istanbul'da `en-CA` formatında alır ve gün farkını
 `Date.UTC(y, m-1, d)` üzerinden hesaplar (DST'den etkilenmez).
 
-- `N > 0`: başlık `{N} gün kaldı · {examName}`, gövde `Bugünkü planına bir göz at.`
-- `N = 0`: başlık `Bugün sınav günü. Başarılar!`, gövde `{examName}`
+- `N > 0`: başlık `Zirve`, gövde `{examName} için {N} gün kaldı. Bugünkü planına bir göz at.`
+- `N = 0`: başlık `Zirve`, gövde `Bugün sınav günü. Başarılar! {examName}`
 - `N < 0`: başlık `YKS geri sayımı`, gövde `Sınav tarihi geçmiş görünüyor;
   Ayarlar'dan güncelle.`
 - Kayıt yok/geçersiz: başlık `YKS geri sayımı`, gövde `Sınav tarihini Ayarlar'dan güncelle.`

@@ -170,7 +170,7 @@ test('önizleme bildirimini cihazda gösterir', async () => {
   await previewPushNotification(null);
 
   expect(push.showNotification).toHaveBeenCalledWith(
-    'YKS geri sayımı',
+    'Zirve',
     expect.objectContaining({
       body: "Sınav tarihini Ayarlar'dan güncelle.",
       tag: 'yks-daily-preview',

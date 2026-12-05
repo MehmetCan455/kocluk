@@ -71,4 +71,18 @@ final class VapidTest extends TestCase
         // Raw r||s imzası 64 bayttır.
         self::assertSame(64, strlen(Vapid::decodeBase64Url($s)));
     }
+
+    public function test_audience_omits_the_default_https_port(): void
+    {
+        $header = $this->vapid()->authorizationFor(
+            'https://fcm.googleapis.com:443/wp/abc',
+            new DateTimeImmutable('2026-12-05T12:00:00+00:00'),
+        );
+
+        [$jwt] = explode(',', substr($header, strlen('vapid t=')), 2);
+        [, $p] = explode('.', $jwt);
+
+        $claims = json_decode(Vapid::decodeBase64Url($p), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('https://fcm.googleapis.com', $claims['aud']);
+    }
 }

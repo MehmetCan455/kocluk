@@ -76,8 +76,12 @@ final class Vapid
         }
 
         $audience = $parts['scheme'] . '://' . $parts['host'];
-        if (isset($parts['port'])) {
-            $audience .= ':' . $parts['port'];
+        $port = $parts['port'] ?? null;
+
+        // RFC 6454 serialises an origin without its default port; push
+        // services compare aud against https://host.
+        if ($port !== null && $port !== 443) {
+            $audience .= ':' . $port;
         }
 
         $header = self::base64Url(json_encode(

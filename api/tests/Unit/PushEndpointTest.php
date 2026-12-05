@@ -18,6 +18,13 @@ final class PushEndpointTest extends TestCase
         self::assertSame(hash('sha256', $endpoint), PushEndpoint::hash($endpoint));
     }
 
+    public function test_accepts_windows_push_service_subdomain(): void
+    {
+        $endpoint = 'https://wns2-abc.notify.windows.com/wpush/v2/xyz';
+
+        self::assertSame($endpoint, PushEndpoint::assertValid($endpoint));
+    }
+
     public function test_rejects_http_unknown_host_userinfo_and_bad_port(): void
     {
         foreach ([

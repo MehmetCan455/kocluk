@@ -7,6 +7,12 @@ test('manifest kurulabilir ve uygulama ilk yüklemeden sonra çevrimdışı aç�
 }) => {
   await ensureSignedIn(page, TEST_NAME);
   await page.goto('./');
+
+  // `/push-sw.js` is a classic script copied from `public/`; the generated
+  // worker imports it, so it must be served next to `sw.js`.
+  const pushSw = await page.evaluate(() => fetch('/push-sw.js').then((r) => r.status));
+  expect(pushSw).toBe(200);
+
   await finishOnboarding(page, TEST_NAME, 'Tümü');
 
   const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');

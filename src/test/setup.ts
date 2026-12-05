@@ -75,18 +75,22 @@ function createCanvasContext(canvas: HTMLCanvasElement): CanvasRenderingContext2
 
 const canvasContexts = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>();
 
-Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-  configurable: true,
-  writable: true,
-  value(this: HTMLCanvasElement) {
-    let context = canvasContexts.get(this);
-    if (!context) {
-      context = createCanvasContext(this);
-      canvasContexts.set(this, context);
-    }
-    return context;
-  },
-});
+// The service-worker VM test runs under `@vitest-environment node`, where the
+// DOM globals below do not exist. The shims only matter for jsdom tests.
+if (typeof HTMLCanvasElement !== 'undefined') {
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+    configurable: true,
+    writable: true,
+    value(this: HTMLCanvasElement) {
+      let context = canvasContexts.get(this);
+      if (!context) {
+        context = createCanvasContext(this);
+        canvasContexts.set(this, context);
+      }
+      return context;
+    },
+  });
+}
 
 class ResizeObserverStub {
   observe(): void {}
@@ -133,36 +137,38 @@ const emptyRect = {
   toJSON: () => ({}),
 } as DOMRect;
 
-if (typeof Range.prototype.getClientRects !== 'function') {
-  Object.defineProperty(Range.prototype, 'getClientRects', {
-    configurable: true,
-    value: () => [],
-  });
-}
+if (typeof document !== 'undefined') {
+  if (typeof Range.prototype.getClientRects !== 'function') {
+    Object.defineProperty(Range.prototype, 'getClientRects', {
+      configurable: true,
+      value: () => [],
+    });
+  }
 
-if (typeof Range.prototype.getBoundingClientRect !== 'function') {
-  Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
-    configurable: true,
-    value: () => emptyRect,
-  });
-}
+  if (typeof Range.prototype.getBoundingClientRect !== 'function') {
+    Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => emptyRect,
+    });
+  }
 
-if (!('getClientRects' in Text.prototype)) {
-  Object.defineProperty(Text.prototype, 'getClientRects', {
-    configurable: true,
-    value: () => [],
-  });
-}
+  if (!('getClientRects' in Text.prototype)) {
+    Object.defineProperty(Text.prototype, 'getClientRects', {
+      configurable: true,
+      value: () => [],
+    });
+  }
 
-if (!('getBoundingClientRect' in Text.prototype)) {
-  Object.defineProperty(Text.prototype, 'getBoundingClientRect', {
-    configurable: true,
-    value: () => emptyRect,
-  });
-}
+  if (!('getBoundingClientRect' in Text.prototype)) {
+    Object.defineProperty(Text.prototype, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => emptyRect,
+    });
+  }
 
-if (typeof document.elementFromPoint !== 'function') {
-  document.elementFromPoint = () => document.body;
+  if (typeof document.elementFromPoint !== 'function') {
+    document.elementFromPoint = () => document.body;
+  }
 }
 
 /**

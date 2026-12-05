@@ -46,6 +46,9 @@ export default defineConfig(({ mode }) => {
           globPatterns: ['**/*.{js,css,html,svg,png,woff2,ttf}'],
           navigateFallback: 'index.html',
           cleanupOutdatedCaches: true,
+          // The push/notificationclick handlers live in a classic script outside
+          // the Vite bundle; workbox prepends it to the generated worker.
+          importScripts: ['push-sw.js'],
         },
       }),
     ],

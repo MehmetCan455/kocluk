@@ -17,18 +17,20 @@ use Kocluk\Api\Sync\TableMap;
  * KVKK data export and hard account deletion (spec §11).
  *
  * Export is scoped by the user id taken from the authenticated session and
- * returns the public account fields plus every synced table. Rows come from
- * TableMap, so their shape is exactly the sync API shape (camelCase, no
- * server_updated_at, no generated active_* columns) and a table added to the
- * map can never be silently missing here.
+ * returns the public account fields, every synced table and the account's
+ * push subscriptions. Rows come from TableMap, so their shape is exactly the
+ * sync API shape (camelCase, no server_updated_at, no generated active_*
+ * columns) and a table added to the map can never be silently missing here.
+ * Push endpoints are authorization URLs, so they are exported to the account
+ * owner only.
  *
  * Delete is a hard delete, not a tombstone: synced rows, the change log,
- * sessions, reset/verification tokens, rate-limit rows linked by user_id, by
- * the deterministic login/forgot-password e-mail hash or by the sync push
- * bucket and finally the users row are removed in one transaction. The unique
- * e-mail is therefore free for a new registration immediately. Purely
- * IP-scoped rate-limit rows cannot be attributed to an account and are
- * deliberately left for the cleanup job.
+ * push subscriptions, sessions, reset/verification tokens, rate-limit rows
+ * linked by user_id, by the deterministic login/forgot-password e-mail hash or
+ * by the sync push bucket and finally the users row are removed in one
+ * transaction. The unique e-mail is therefore free for a new registration
+ * immediately. Purely IP-scoped rate-limit rows cannot be attributed to an
+ * account and are deliberately left for the cleanup job.
  */
 final class AccountService
 {
@@ -90,9 +92,24 @@ final class AccountService
                 );
             }
 
+            $tables['pushSubscriptions'] = array_map(
+                static fn (array $row): array => [
+                    'endpoint' => (string) $row['endpoint'],
+                    'hour' => (int) $row['hour'],
+                    'examDate' => $row['exam_date'] !== null ? (string) $row['exam_date'] : null,
+                    'lastSentOn' => $row['last_sent_on'] !== null ? (string) $row['last_sent_on'] : null,
+                    'createdAt' => self::iso((string) $row['created_at']),
+                ],
+                $this->database->fetchAll(
+                    'SELECT `endpoint`, `hour`, `exam_date`, `last_sent_on`, `created_at`'
+                    . ' FROM `push_subscriptions` WHERE `user_id` = ? ORDER BY `created_at`',
+                    [$userId],
+                ),
+            );
+
             return [
                 'exportedAt' => Clock::iso(),
-                'formatVersion' => 2,
+                'formatVersion' => 3,
                 'user' => [
                     'id' => (string) $user['id'],
                     'email' => (string) $user['email'],
@@ -149,6 +166,10 @@ final class AccountService
 
             $this->database->execute(
                 'DELETE FROM `sync_changes` WHERE `user_id` = ?',
+                [$userId],
+            );
+            $this->database->execute(
+                'DELETE FROM `push_subscriptions` WHERE `user_id` = ?',
                 [$userId],
             );
             $this->database->execute(

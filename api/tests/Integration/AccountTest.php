@@ -72,11 +72,11 @@ final class AccountTest extends ApiTestCase
 
         $payload = $this->payload($response);
 
-        self::assertSame(2, $payload['formatVersion']);
+        self::assertSame(3, $payload['formatVersion']);
         self::assertSame($alphaId, $payload['user']['id']);
         self::assertSame(self::EMAIL, $payload['user']['email']);
         self::assertSame(self::DISPLAY_NAME, $payload['user']['displayName']);
-        self::assertSame('2026-11-24', $payload['user']['privacyVersion']);
+        self::assertSame('2026-12-05', $payload['user']['privacyVersion']);
         self::assertNotSame('', $payload['user']['consentedAt']);
         self::assertArrayNotHasKey('password_hash', $payload['user']);
 
@@ -121,7 +121,7 @@ final class AccountTest extends ApiTestCase
         $payload = $this->payload($response);
         $tables = $payload['tables'];
 
-        self::assertSame(2, $payload['formatVersion']);
+        self::assertSame(3, $payload['formatVersion']);
 
         foreach (self::SYNC_TABLES as $key) {
             $apiKey = $this->apiKey($key);
@@ -152,6 +152,66 @@ final class AccountTest extends ApiTestCase
         self::assertArrayNotHasKey('data', $tables['settings'][0]);
         self::assertArrayNotHasKey('accent', $tables['settings'][0]);
         self::assertArrayNotHasKey('scheduleMode', $tables['settings'][0]);
+    }
+
+    public function test_export_and_delete_include_push_subscriptions(): void
+    {
+        $alpha = $this->register();
+        $alphaId = $this->userId($alpha);
+        $endpoint = 'https://fcm.googleapis.com/wp/alpha';
+
+        TestDatabase::database()->execute(
+            'INSERT INTO `push_subscriptions`'
+            . ' (`user_id`, `endpoint`, `endpoint_hash`, `hour`, `exam_date`)'
+            . ' VALUES (?, ?, ?, 20, ?)',
+            [$alphaId, $endpoint, hash('sha256', $endpoint), '2027-06-19'],
+        );
+
+        $payload = $this->payload($this->export($this->jar($alpha)));
+        $subscriptions = $payload['tables']['pushSubscriptions'];
+
+        self::assertSame(3, $payload['formatVersion']);
+        self::assertCount(1, $subscriptions);
+        self::assertSame(
+            ['endpoint', 'hour', 'examDate', 'lastSentOn', 'createdAt'],
+            array_keys($subscriptions[0]),
+        );
+        self::assertSame($endpoint, $subscriptions[0]['endpoint']);
+        self::assertSame(20, $subscriptions[0]['hour']);
+        self::assertSame('2027-06-19', $subscriptions[0]['examDate']);
+        self::assertNull($subscriptions[0]['lastSentOn']);
+        self::assertMatchesRegularExpression(
+            '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/',
+            (string) $subscriptions[0]['createdAt'],
+        );
+
+        $deleted = $this->deleteAccount(
+            self::PASSWORD,
+            ['X-CSRF-Token' => $this->csrf($alpha)],
+            $this->jar($alpha),
+        );
+        self::assertSame(200, $deleted->status());
+        self::assertSame(0, $this->countRows('push_subscriptions'));
+    }
+
+    public function test_export_does_not_include_another_users_push_subscription(): void
+    {
+        $alpha = $this->register();
+        $beta = $this->register(['email' => self::OTHER_EMAIL]);
+        $betaEndpoint = 'https://fcm.googleapis.com/wp/beta';
+
+        TestDatabase::database()->execute(
+            'INSERT INTO `push_subscriptions`'
+            . ' (`user_id`, `endpoint`, `endpoint_hash`, `hour`, `exam_date`)'
+            . ' VALUES (?, ?, ?, 20, NULL)',
+            [$this->userId($beta), $betaEndpoint, hash('sha256', $betaEndpoint)],
+        );
+
+        $response = $this->export($this->jar($alpha));
+        $payload = $this->payload($response);
+
+        self::assertSame([], $payload['tables']['pushSubscriptions']);
+        self::assertStringNotContainsString($betaEndpoint, $response->body());
     }
 
     public function test_export_requires_a_session(): void
@@ -479,7 +539,7 @@ final class AccountTest extends ApiTestCase
 
         $row = $this->userRow();
 
-        self::assertSame('2026-11-24', $row['privacy_version']);
+        self::assertSame('2026-12-05', $row['privacy_version']);
         self::assertNotNull($row['consented_at']);
         self::assertSame(
             (string) $row['created_at'],

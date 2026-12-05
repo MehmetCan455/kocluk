@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/Card';
  * Public privacy notice (design §11, KVKK aydınlatma metni).
  *
  * It is reachable without a session from the registration screen and from
- * Settings → Hesap when signed in, so it never assumes an authenticated user.
+ * Settings → Güvenlik when signed in, so it never assumes an authenticated user.
  */
 
 const SECTIONS: ReadonlyArray<{ title: string; body: readonly string[] }> = [
@@ -42,15 +42,16 @@ const SECTIONS: ReadonlyArray<{ title: string; body: readonly string[] }> = [
   {
     title: 'Alıcılar ve yurt dışı aktarım',
     body: [
-      'Veriler Türkiye’deki Natro sunucularında (İstanbul) barındırılır. Barındırma dışında verilerin paylaşıldığı bir alıcı, reklam ağı, analitik hizmeti veya üçüncü taraf izleme aracı yoktur.',
-      'Kişisel verilerin yurt dışına aktarılmaz; sınır ötesi aktarım ve buna bağlı standart sözleşme süreci uygulanmaz.',
+      'Veriler Türkiye’deki Natro sunucularında (İstanbul) barındırılır. Barındırma dışında verilerin paylaşıldığı bir reklam ağı, analitik hizmeti veya üçüncü taraf izleme aracı yoktur.',
+      'Günlük geri sayım bildirimini açarsan, cihazının tarayıcısının ürettiği bildirim abonelik adresi Google (Chrome/Android), Apple (Safari/iPhone), Mozilla (Firefox) veya Microsoft (Edge) push servisine iletilir. Bildirim metni, sınav adı ve tarihi bu servislere gönderilmez; yalnızca boş bir "bildirim göster" isteği gider. Bu teknik veri yurt dışındaki push servislerine aktarılır.',
+      'Bildirimi kapatırsan abonelik adresi silinir; push servisi yalnızca teknik iletim için kullanılır.',
     ],
   },
   {
     title: 'Hakların',
     body: [
       'KVKK kapsamında verilerine erişme, düzeltme, silinmesini isteme, işlenmesine itiraz etme ve verilerini taşınabilir biçimde alma hakların vardır.',
-      'Hesabındaki verileri JSON dosyası olarak Ayarlar → Hesap bölümünden indirebilirsin. Hesabını yine aynı bölümden şifrenle kalıcı olarak silebilirsin.',
+      'Hesabındaki verileri JSON dosyası olarak Ayarlar → Güvenlik bölümünden indirebilirsin. Hesabını yine aynı bölümden şifrenle kalıcı olarak silebilirsin.',
       'Başvurunu destek@zirveacademy.com adresine iletebilirsin. Talebin en geç 30 gün içinde yanıtlanır.',
     ],
   },
@@ -64,7 +65,7 @@ const SECTIONS: ReadonlyArray<{ title: string; body: readonly string[] }> = [
   {
     title: 'Değişiklikler',
     body: [
-      'Bu metin önemli bir değişiklikte güncellenir ve yeni sürüm kayıt sırasında yeniden onayına sunulur. Son güncelleme: 28 Kasım 2026.',
+      'Bu metin önemli bir değişiklikte güncellenir ve yeni sürüm kayıt sırasında yeniden onayına sunulur. Son güncelleme: 5 Aralık 2026.',
     ],
   },
 ];

@@ -499,7 +499,7 @@ test('yerel kopya silinemezse çıkış yapılır ve giriş ekranında bildirili
   expect(activeUserId()).toBeNull();
 });
 
-test('gizlilik sayfası veri kategorilerini, Natro yu ve cihazda kalan fotoğrafları anlatır', async () => {
+test('gizlilik sayfası veri kategorilerini, Natro yu, push servislerini ve cihazda kalan fotoğrafları anlatır', async () => {
   renderApp('/gizlilik', { authUser: null });
 
   expect(
@@ -509,7 +509,8 @@ test('gizlilik sayfası veri kategorilerini, Natro yu ve cihazda kalan fotoğraf
     }),
   ).toBeInTheDocument();
   expect(screen.getByText(/Natro/)).toBeInTheDocument();
-  expect(screen.getByText(/yurt dışına aktarılmaz/i)).toBeInTheDocument();
+  expect(await screen.findByText(/push servisine iletilir/)).toBeInTheDocument();
+  expect(screen.getByText(/Ayarlar → Güvenlik/)).toBeInTheDocument();
   expect(screen.getByText(/Fotoğraflar ve ekler yalnızca bu cihazda kalır/i)).toBeInTheDocument();
   expect(screen.getAllByText(/destek@zirveacademy\.com/).length).toBeGreaterThan(0);
   expect(screen.getByText(/14 gün/)).toBeInTheDocument();

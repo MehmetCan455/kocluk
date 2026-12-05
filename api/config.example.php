@@ -55,7 +55,7 @@ $config = [
         'from_address' => getenv('MAIL_FROM_ADDRESS') ?: 'no-reply@zirveacademy.com',
         'from_name' => getenv('MAIL_FROM_NAME') ?: 'Zirve Academy',
     ],
-    'privacy_version' => getenv('PRIVACY_VERSION') ?: '2026-11-24',
+    'privacy_version' => getenv('PRIVACY_VERSION') ?: '2026-12-05',
     // Web Push (günlük geri sayım). Private key public_html dışında olmalı.
     'push' => [
         'private_key_file' => getenv('VAPID_PRIVATE_KEY_FILE')

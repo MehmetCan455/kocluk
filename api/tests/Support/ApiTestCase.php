@@ -47,7 +47,7 @@ abstract class ApiTestCase extends TestCase
                 'app' => ['env' => 'test', 'base_url' => self::ORIGIN],
                 'app_url' => self::ORIGIN,
                 'session' => ['cookie_name' => 'kocluk_session', 'secure' => false],
-                'privacy_version' => '2026-11-24',
+                'privacy_version' => '2026-12-05',
                 'invite_code' => '',
             ], $config),
             $mailer ?? $this->mailer,

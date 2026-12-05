@@ -63,7 +63,7 @@ final class AuthTest extends TestCase
         self::assertIsArray($row);
         self::assertNotSame(self::PASSWORD, (string) $row['password_hash']);
         self::assertTrue(password_verify(self::PASSWORD, (string) $row['password_hash']));
-        self::assertSame('2026-11-24', $row['privacy_version']);
+        self::assertSame('2026-12-05', $row['privacy_version']);
         self::assertNotNull($row['consented_at']);
 
         [, $token] = $this->cookie($response);
@@ -517,7 +517,7 @@ final class AuthTest extends TestCase
         return new App(TestDatabase::database(), array_replace_recursive([
             'app' => ['env' => 'test', 'base_url' => self::ORIGIN],
             'session' => ['cookie_name' => 'kocluk_session', 'secure' => false],
-            'privacy_version' => '2026-11-24',
+            'privacy_version' => '2026-12-05',
         ], $config), new FakeMailer());
     }
 

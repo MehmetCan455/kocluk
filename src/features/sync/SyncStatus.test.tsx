@@ -8,6 +8,7 @@ import { markDead } from '@/db/sync/queue';
 import { seedOnboarded } from '@/test/fixtures';
 import { installMockApi, type MockApi } from '@/test/mockApi';
 import { renderApp } from '@/test/renderApp';
+import { openSettingsTab } from '@/test/settingsTab';
 import { SyncStatus } from './SyncStatus';
 
 function state(overrides: Partial<SyncState> = {}): SyncState {
@@ -212,6 +213,7 @@ test('Ayarlar sayfasında canlı durum ve elle senkron çalışır', async () =>
 
   renderApp('/ayarlar');
 
+  await openSettingsTab('Veriler');
   const button = await screen.findByRole('button', { name: 'Şimdi senkronize et' });
   await waitFor(() => {
     expect(mockApi?.callsTo('GET', '/api/sync/status')).toHaveLength(1);
@@ -241,6 +243,7 @@ test('masaüstü kenar çubuğunda da senkron göstergesi vardır', async () => 
   });
 
   renderApp('/ayarlar');
+  await openSettingsTab('Veriler');
   await screen.findByRole('button', { name: 'Şimdi senkronize et' });
 
   expect(
@@ -288,15 +291,18 @@ test('pull edilen ayarlar yeniden yükleme olmadan görünür', async () => {
 
   renderApp('/ayarlar');
 
-  const profile = await screen.findByLabelText('Ad soyad');
-  expect(profile).toHaveValue('Yerel Profil');
-  expect(screen.getByLabelText('Sınav adı')).toHaveValue('Yerel Sınav');
+  expect(await screen.findByLabelText('Ad soyad')).toHaveValue('Yerel Profil');
+  await openSettingsTab('Sınav');
+  expect(await screen.findByLabelText('Sınav adı')).toHaveValue('Yerel Sınav');
 
+  await openSettingsTab('Veriler');
   deliverSettings = true;
-  await userEvent.click(screen.getByRole('button', { name: 'Şimdi senkronize et' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Şimdi senkronize et' }));
 
+  await openSettingsTab('Hesap');
   await waitFor(() => {
-    expect(profile).toHaveValue('Sunucu Profili');
+    expect(screen.getByLabelText('Ad soyad')).toHaveValue('Sunucu Profili');
   });
-  expect(screen.getByLabelText('Sınav adı')).toHaveValue('Sunucu Sınavı');
+  await openSettingsTab('Sınav');
+  expect(await screen.findByLabelText('Sınav adı')).toHaveValue('Sunucu Sınavı');
 });

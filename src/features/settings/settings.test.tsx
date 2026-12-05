@@ -7,6 +7,7 @@ import { db } from '@/db/db';
 import { getSettings, listSubjects, patchSettings } from '@/db/repositories';
 import { seedOnboarded } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
+import { openSettingsTab } from '@/test/settingsTab';
 
 beforeEach(async () => {
   await seedOnboarded(CURRICULUM);
@@ -14,6 +15,7 @@ beforeEach(async () => {
 
 test('vurgu rengi değişir ve saklanır', async () => {
   renderApp('/ayarlar');
+  await openSettingsTab('Uygulama');
   await userEvent.click(await screen.findByRole('button', { name: 'Yeşil' }));
   expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#22C55E');
   expect((await getSettings()).accent).toBe('#22C55E');
@@ -38,6 +40,7 @@ test('profil adını anında saklar', async () => {
 
 test('tarih ipucu yokken sınav tarihi tanımsız bir açıklamaya bağlanmaz', async () => {
   renderApp('/ayarlar');
+  await openSettingsTab('Sınav');
   const input = await screen.findByLabelText('Sınav tarihi');
   expect(input).toHaveAttribute('aria-describedby', 'sinav-tarihi-hint');
 
@@ -47,6 +50,7 @@ test('tarih ipucu yokken sınav tarihi tanımsız bir açıklamaya bağlanmaz', 
 
 test('AYT alanı seçimini saklar ve gizli dersleri yeniden hesaplar', async () => {
   renderApp('/ayarlar');
+  await openSettingsTab('Sınav');
   await userEvent.selectOptions(await screen.findByLabelText('AYT alanı'), 'sayisal');
   await waitFor(async () => {
     const settings = await getSettings();
@@ -59,6 +63,7 @@ test('AYT alanı seçimini saklar ve gizli dersleri yeniden hesaplar', async () 
 
 test('denemelerde geometri ayarı varsayılan ayrı ve değiştirilebilir', async () => {
   renderApp('/ayarlar');
+  await openSettingsTab('Sınav');
 
   const select = await screen.findByLabelText('Denemelerde geometri');
   expect(select).toHaveValue('separate');
@@ -78,6 +83,7 @@ test('denemelerde geometri ayarı varsayılan ayrı ve değiştirilebilir', asyn
 
 test('ders görünürlüğü TYT ve AYT derslerini birlikte listeler', async () => {
   renderApp('/ayarlar');
+  await openSettingsTab('Sınav');
 
   expect(await screen.findByRole('checkbox', { name: 'TYT · Matematik' })).toBeChecked();
   expect(screen.getByRole('checkbox', { name: 'AYT · Matematik' })).toBeChecked();
@@ -90,6 +96,7 @@ test('ders görünürlüğü tek tek değiştirilebilir', async () => {
   expect(fizik).toBeDefined();
 
   renderApp('/ayarlar');
+  await openSettingsTab('Sınav');
   const checkbox = await screen.findByRole('checkbox', { name: 'AYT · Fizik' });
   expect(checkbox).toBeChecked();
 
@@ -115,6 +122,7 @@ test('ayar yazımı başarısız olursa görünür uyarı verir ve seçimi geri 
   const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
   renderApp('/ayarlar');
+  await openSettingsTab('Sınav');
   const checkbox = await screen.findByRole('checkbox', { name: 'AYT · Fizik' });
   expect(checkbox).toBeChecked();
 
@@ -134,6 +142,7 @@ test('ayar yazımı başarısız olursa görünür uyarı verir ve seçimi geri 
 
 test('geçersiz özel renk hata bildirir ve alanı işaretler', async () => {
   renderApp('/ayarlar');
+  await openSettingsTab('Uygulama');
   const input = await screen.findByLabelText('Özel renk');
   await userEvent.type(input, '#GGGGGG');
 
@@ -144,6 +153,7 @@ test('geçersiz özel renk hata bildirir ve alanı işaretler', async () => {
 
 test('özel hex rengi uygular ve saklar', async () => {
   renderApp('/ayarlar');
+  await openSettingsTab('Uygulama');
   const input = await screen.findByLabelText('Özel renk');
   await userEvent.type(input, '#EC4899');
   await userEvent.click(screen.getByRole('button', { name: 'Uygula' }));
@@ -155,6 +165,7 @@ test('özel hex rengi uygular ve saklar', async () => {
 
 test('sorun giderme paneli yerel veriyi temizleme düğmesini gösterir', async () => {
   renderApp('/ayarlar');
+  await openSettingsTab('Veriler');
   expect(await screen.findByRole('heading', { name: 'Sorun giderme' })).toBeInTheDocument();
   expect(
     screen.getByRole('button', { name: 'Yerel veriyi temizle' }),

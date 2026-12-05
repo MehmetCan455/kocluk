@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { completeOnboarding, createTytExam } from './helpers';
+import { completeOnboarding, createTytExam, openSettingsTab } from './helpers';
 
 test('yedek indirilir, veriler silinir ve yedekten geri yüklenir', async ({ page }) => {
   await completeOnboarding(page, 'Yedek Kullanıcı', 'Tümü');
@@ -7,6 +7,7 @@ test('yedek indirilir, veriler silinir ve yedekten geri yüklenir', async ({ pag
 
   await page.getByRole('link', { name: 'Ayarlar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Ayarlar' })).toBeVisible();
+  await openSettingsTab(page, 'Veriler');
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Yedek indir' }).click();
@@ -24,11 +25,13 @@ test('yedek indirilir, veriler silinir ve yedekten geri yüklenir', async ({ pag
   // replaces every table, including the profile name.
   await completeOnboarding(page, 'Geçici Profil', 'Tümü');
   await page.getByRole('link', { name: 'Ayarlar', exact: true }).click();
+  await openSettingsTab(page, 'Veriler');
   await page
     .getByLabel('Yedek dosyası seç')
     .setInputFiles(backupPath as string);
   await page.getByRole('button', { name: 'Mevcut verileri değiştir' }).click();
   await expect(page.getByText('Yedek geri yüklendi.')).toBeVisible();
+  await openSettingsTab(page, 'Hesap');
   await expect(page.getByLabel('Ad soyad')).toHaveValue('Yedek Kullanıcı');
 
   await page.getByRole('link', { name: 'Denemeler', exact: true }).click();

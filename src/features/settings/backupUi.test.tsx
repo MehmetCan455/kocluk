@@ -24,6 +24,7 @@ import { setTopicDone } from '@/db/topicProgressRepository';
 import { createEmptyScheduleTable } from '@/domain/scheduleTable';
 import { resetDb, seedOnboarded } from '@/test/fixtures';
 import { renderApp } from '@/test/renderApp';
+import { openSettingsTab } from '@/test/settingsTab';
 
 vi.mock('file-saver', () => ({ saveAs: vi.fn() }));
 
@@ -169,6 +170,7 @@ afterEach(() => {
 test('yedek indirir, dosya adını üretir ve son yedek tarihini gösterir', async () => {
   await seedPanelData();
   renderApp('/ayarlar');
+  await openSettingsTab('Veriler');
 
   expect(await screen.findByText(/Henüz yedek alınmadı/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Yedek indir' }));
@@ -215,6 +217,7 @@ test('dosya seçince özet gösterir ve onaydan sonra tüm veriyi değiştirir',
   await patchSettings({ profileName: 'Mevcut Profil' });
 
   renderApp('/ayarlar');
+  await openSettingsTab('Veriler');
   const input = await screen.findByLabelText('Yedek dosyası seç');
   await userEvent.upload(input, new File([backup], 'yedek.zip', { type: 'application/zip' }));
 
@@ -241,6 +244,7 @@ test('dosya seçince özet gösterir ve onaydan sonra tüm veriyi değiştirir',
     expect((await getSettings()).profileName).toBe('Yedek Profili');
   });
   expect(await screen.findByText('Yedek geri yüklendi.')).toBeInTheDocument();
+  await openSettingsTab('Hesap');
   expect(await screen.findByLabelText('Ad soyad')).toHaveValue('Yedek Profili');
   expect((await getSettings()).lastBackupAt).toBeUndefined();
 });
@@ -250,6 +254,7 @@ test('eski sürüm yedeğinin özeti rafa taşıma uyarısını gösterir', asyn
   const legacy = await asV5Archive(await exportBackup());
 
   renderApp('/ayarlar');
+  await openSettingsTab('Veriler');
   const input = await screen.findByLabelText('Yedek dosyası seç');
   await userEvent.upload(input, new File([legacy], 'v5.zip', { type: 'application/zip' }));
 
@@ -264,6 +269,7 @@ test('v6 yedeği eski kitap taşıma uyarısını göstermez', async () => {
   const legacy = await asV6Archive(await exportBackup());
 
   renderApp('/ayarlar');
+  await openSettingsTab('Veriler');
   const input = await screen.findByLabelText('Yedek dosyası seç');
   await userEvent.upload(input, new File([legacy], 'v6.zip', { type: 'application/zip' }));
 
@@ -277,6 +283,7 @@ test('v6 yedeği eski kitap taşıma uyarısını göstermez', async () => {
 test('bozuk yedek dosyasını özetlemez ve hata bildirir', async () => {
   await seedPanelData();
   renderApp('/ayarlar');
+  await openSettingsTab('Veriler');
   const input = await screen.findByLabelText('Yedek dosyası seç');
 
   await userEvent.upload(
@@ -291,6 +298,7 @@ test('bozuk yedek dosyasını özetlemez ve hata bildirir', async () => {
 test('tüm verileri silme iki onay ister ve yedeği önerir', async () => {
   await seedPanelData();
   renderApp('/ayarlar');
+  await openSettingsTab('Veriler');
 
   await userEvent.click(await screen.findByRole('button', { name: 'Tüm verileri sil' }));
   expect(screen.getByText(/Önce yedek almanı öneririz/)).toBeInTheDocument();
@@ -327,6 +335,7 @@ test('depolama kullanımını ve kalıcı izin durumunu gösterir', async () => 
   });
 
   renderApp('/ayarlar');
+  await openSettingsTab('Veriler');
 
   expect(await screen.findByText('50 MB / 200 MB')).toBeInTheDocument();
   expect(screen.getByText('Kalıcı depolama kapalı')).toBeInTheDocument();
@@ -338,6 +347,7 @@ test('depolama kullanımını ve kalıcı izin durumunu gösterir', async () => 
 test('depolama API yoksa desteklenmediğini söyler', async () => {
   await seedPanelData();
   renderApp('/ayarlar');
+  await openSettingsTab('Veriler');
   expect(await screen.findByText('Bu tarayıcı desteklemiyor')).toBeInTheDocument();
 });
 
@@ -354,6 +364,7 @@ test('yedek geri yüklendikten sonra depolama kullanımı yenilenir', async () =
   });
 
   renderApp('/ayarlar');
+  await openSettingsTab('Veriler');
   expect(await screen.findByText('10 MB / 100 MB')).toBeInTheDocument();
   expect(estimate).toHaveBeenCalledTimes(1);
 

@@ -66,6 +66,14 @@ export async function completeOnboarding(
   await finishOnboarding(page, name, alan);
 }
 
+/**
+ * Opens one of the Ayarlar tabs. The page defaults to Hesap; tests that touch
+ * a control on another tab must call this after navigating to `#/ayarlar`.
+ */
+export async function openSettingsTab(page: Page, label: string): Promise<void> {
+  await page.getByRole('tab', { name: label }).click();
+}
+
 /** Creates a TYT exam with a known net (20 - 5/4 = 18.75). */
 export async function createTytExam(page: Page, name: string): Promise<void> {
   await page.getByRole('link', { name: 'Denemeler', exact: true }).click();

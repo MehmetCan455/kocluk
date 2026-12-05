@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { finishOnboarding } from './helpers';
+import { finishOnboarding, openSettingsTab } from './helpers';
 
 /**
  * End-to-end coverage for the account/sync migration against the local mock
@@ -183,6 +183,7 @@ async function drainSync(page: Page): Promise<void> {
   await expect(
     page.getByRole('heading', { level: 1, name: 'Ayarlar' }),
   ).toBeVisible();
+  await openSettingsTab(page, 'Veriler');
   const syncButton = page.getByRole('button', { name: 'Şimdi senkronize et' });
   await expect(syncButton).toBeVisible();
 
@@ -344,11 +345,15 @@ test('profil ve şifre değişir, çıkış/giriş verisi kalır, export indiril
   await expect(
     page.getByRole('heading', { level: 1, name: 'Ayarlar' }),
   ).toBeVisible();
+  // drainSync left the page on the Veriler tab; a same-URL hash navigation
+  // does not remount SettingsPage, so pick Hesap explicitly.
+  await openSettingsTab(page, 'Hesap');
 
   await page.getByLabel('Hesap görünen adı').fill('E2E Yeni Ad');
   await page.getByRole('button', { name: 'Adı kaydet' }).click();
   await expect(page.getByText('Görünen ad kaydedildi.')).toBeVisible();
 
+  await openSettingsTab(page, 'Güvenlik');
   await page.getByLabel('Mevcut şifre').fill(PASSWORD);
   await page.getByLabel('Yeni şifre', { exact: true }).fill(NEW_PASSWORD);
   await page.getByLabel('Yeni şifre (tekrar)').fill(NEW_PASSWORD);
@@ -367,6 +372,7 @@ test('profil ve şifre değişir, çıkış/giriş verisi kalır, export indiril
   expect(exported.user.displayName).toBe('E2E Yeni Ad');
   expect(exported.tables.userBooks).toHaveLength(1);
 
+  await openSettingsTab(page, 'Hesap');
   await page.getByRole('button', { name: 'Çıkış yap' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Giriş yap' }),
@@ -397,6 +403,7 @@ test('hesap silme sunucudaki hesabı ve oturumu kaldırır', async ({ page }) =>
     page.getByRole('heading', { level: 1, name: 'Ayarlar' }),
   ).toBeVisible();
 
+  await openSettingsTab(page, 'Güvenlik');
   await page.getByRole('button', { name: 'Hesabımı sil' }).click();
   await expect(
     page.getByRole('heading', { name: 'Hesabımı sil' }),

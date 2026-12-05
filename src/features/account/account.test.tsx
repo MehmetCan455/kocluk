@@ -26,6 +26,7 @@ import {
   type MockApiResponse,
 } from '@/test/mockApi';
 import { TEST_AUTH_USER, renderApp } from '@/test/renderApp';
+import { openSettingsTab } from '@/test/settingsTab';
 
 vi.mock('file-saver', () => ({ saveAs: vi.fn() }));
 
@@ -183,6 +184,7 @@ test('şifre değiştirir; hatalı şifrede hata, başarıda bilgi gösterir', a
 
   renderApp('/ayarlar');
 
+  await openSettingsTab('Güvenlik');
   await screen.findByLabelText('Mevcut şifre');
   await user.type(screen.getByLabelText('Mevcut şifre'), 'yanlis-sifre');
   await user.type(screen.getByLabelText('Yeni şifre'), 'yeni-sifre-123');
@@ -216,6 +218,7 @@ test('verileri JSON dosyası olarak indirir', async () => {
 
   renderApp('/ayarlar');
 
+  await openSettingsTab('Güvenlik');
   await user.click(await screen.findByRole('button', { name: 'Verilerimi indir' }));
 
   await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
@@ -249,6 +252,7 @@ test('hesap silme şifre ister; onay sonrası çıkış yapar ve yerel kopyayı 
 
   renderApp('/ayarlar', { openDb: openUserDb });
 
+  await openSettingsTab('Güvenlik');
   await user.click(await screen.findByRole('button', { name: 'Hesabımı sil' }));
   const dialog = await screen.findByRole('dialog', { name: 'Hesabımı sil' });
 
@@ -284,6 +288,7 @@ test('hesap silmede açık onayla yerel kopya silinir, eski DB korunur', async (
 
   renderApp('/ayarlar', { openDb: openUserDb });
 
+  await openSettingsTab('Güvenlik');
   await user.click(await screen.findByRole('button', { name: 'Hesabımı sil' }));
   await user.type(screen.getByLabelText('Şifren'), 'gizli-sifre-123');
   await user.click(
@@ -314,6 +319,7 @@ test('hesap silmede oturum önce düşmüşse yerel kopya silinmez', async () =>
 
   renderApp('/ayarlar', { openDb: openUserDb });
 
+  await openSettingsTab('Güvenlik');
   await user.click(await screen.findByRole('button', { name: 'Hesabımı sil' }));
   await user.type(screen.getByLabelText('Şifren'), 'gizli-sifre-123');
   await user.click(
@@ -393,6 +399,7 @@ test('yerel hesapta kullanıcı verisi varsa hem ilk giriş hem Ayarlar taşıma
   const active = getActiveDbOrNull();
   expect(await active?.syncMeta.get(TRANSFER_PROMPT_KEY)).toBeUndefined();
 
+  await openSettingsTab('Veriler');
   await user.click(
     await screen.findByRole('button', { name: 'Eski verileri aktar' }),
   );
@@ -440,6 +447,7 @@ test('sunucu yalnızca tohum verisi içeriyorsa Ayarlar üzerinden taşıma yap�
   await user.click(await screen.findByRole('button', { name: 'Boş başla' }));
   expect(await screen.findByRole('heading', { name: 'Ayarlar' })).toBeInTheDocument();
 
+  await openSettingsTab('Veriler');
   await user.click(
     await screen.findByRole('button', { name: 'Eski verileri aktar' }),
   );
@@ -481,6 +489,7 @@ test('yerel kopya silinemezse çıkış yapılır ve giriş ekranında bildirili
 
   renderApp('/ayarlar', { openDb: openUserDb });
 
+  await openSettingsTab('Güvenlik');
   await user.click(await screen.findByRole('button', { name: 'Hesabımı sil' }));
   await user.type(screen.getByLabelText('Şifren'), 'gizli-sifre-123');
   await user.click(
@@ -523,6 +532,7 @@ test('ayarlardaki gizlilik bağlantısı /gizlilik yoluna gider', async () => {
 
   renderApp('/ayarlar');
 
+  await openSettingsTab('Güvenlik');
   const link = await screen.findByRole('link', { name: /Gizlilik ve KVKK/ });
   expect(link).toHaveAttribute('href', '/gizlilik');
 });

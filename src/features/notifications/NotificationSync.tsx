@@ -188,9 +188,17 @@ export function NotificationSync() {
       return;
     }
     if (changed) {
-      // A setting changed before the config finished loading; keep the
-      // pending upsert until the config arrives.
+      // The service worker must build the next notification from the new
+      // values immediately; only the server upsert is debounced below.
       pendingUpsert.current = true;
+      void writeNotifyConfig({
+        userId: userId ?? '',
+        examName,
+        examDate: examDay,
+        updatedAt: new Date().toISOString(),
+      }).catch((caught: unknown) => {
+        console.warn('Bildirim metni cihaza yazılamadı', caught);
+      });
     }
     if (!pendingUpsert.current) {
       return;
@@ -209,7 +217,7 @@ export function NotificationSync() {
 
     const timer = setTimeout(() => {
       // The server write below is the retry; do not schedule another pass for
-      // the same change if it fails.
+      // the same change if it fails. The device record was already updated.
       pendingUpsert.current = false;
       void (async () => {
         try {
@@ -217,12 +225,6 @@ export function NotificationSync() {
           if (!subscription) {
             return;
           }
-          await writeNotifyConfig({
-            userId: userId ?? '',
-            examName,
-            examDate: examDay,
-            updatedAt: new Date().toISOString(),
-          });
           await registerPushSubscription({
             endpoint: subscription.endpoint,
             hour: notifyDailyHour,

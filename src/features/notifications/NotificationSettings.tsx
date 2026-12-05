@@ -84,7 +84,7 @@ export function NotificationSettings() {
 
   const config = configState.status === 'ready' ? configState.config : null;
   const serverConfigured =
-    config !== null && config.enabled && config.publicKey !== null;
+    config !== null && config.enabled && Boolean(config.publicKey);
   // On a config error the locally stored state is preserved; turning an
   // already-enabled notification off must stay possible, but turning it on
   // waits for the server configuration.
@@ -120,6 +120,8 @@ export function NotificationSettings() {
     setBusy(true);
     setError(null);
 
+    let subscription: PushSubscription | null = null;
+
     try {
       // Keep this as the first await: the permission prompt needs the active
       // user gesture.
@@ -129,7 +131,7 @@ export function NotificationSettings() {
         return;
       }
 
-      const subscription = await subscribePush(config.publicKey);
+      subscription = await subscribePush(config.publicKey);
       // Write the device record before the server so the service worker can
       // build the right text as soon as the first push arrives.
       await writeNotifyConfig({
@@ -146,6 +148,15 @@ export function NotificationSettings() {
       });
       await updateSettings({ notifyDailyEnabled: true });
     } catch (caught: unknown) {
+      // A subscription created by this attempt must not stay live while the
+      // toggle is off. Best-effort server unsubscribe, then local teardown.
+      if (subscription) {
+        await unregisterPushSubscription({
+          endpoint: subscription.endpoint,
+          csrfToken: csrfToken ?? undefined,
+        }).catch(() => undefined);
+        await teardownPush();
+      }
       console.error('Bildirim açılamadı', caught);
       setError('Bildirim açılamadı. Lütfen tekrar dene.');
     } finally {

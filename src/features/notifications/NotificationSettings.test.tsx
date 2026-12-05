@@ -70,6 +70,22 @@ test('varsayılan kapalıdır ve sunucu kapalıysa açıklama gösterir', async 
   expect(screen.getByLabelText('Bildirim saati')).toHaveValue('20');
 });
 
+test('boş VAPID anahtarı sunucuyu yapılandırılmamış sayar', async () => {
+  mockApi = installMockApi({
+    'GET /api/notifications/config': {
+      body: { ...CONFIG_ENABLED, publicKey: '' },
+    },
+  });
+  push = installPushMock();
+
+  renderSettings();
+
+  expect(await findToggle()).toBeDisabled();
+  expect(
+    screen.getByText('Sunucuda bildirim yapılandırılmadı.'),
+  ).toBeInTheDocument();
+});
+
 test('izin verilince abone olur, cihaz kaydını yazar ve ayarı açar', async () => {
   mockApi = installMockApi({
     'GET /api/notifications/config': { body: CONFIG_ENABLED },
@@ -112,6 +128,31 @@ test('izin verilmezse abone olmaz ve ayar kapalı kalır', async () => {
   expect(push.subscribe).not.toHaveBeenCalled();
   expect((await getSettings()).notifyDailyEnabled).toBe(false);
   expect(mockApi.callsTo('POST', '/api/notifications/subscribe')).toHaveLength(0);
+});
+
+test('sunucu kaydı başarısız olursa abonelik geri alınır', async () => {
+  mockApi = installMockApi({
+    'GET /api/notifications/config': { body: CONFIG_ENABLED },
+    'POST /api/notifications/subscribe': {
+      status: 500,
+      body: { error: { code: 'server_error', message: 'Sunucu hatası.' } },
+    },
+    'POST /api/notifications/unsubscribe': { body: { ok: true } },
+  });
+  push = installPushMock({ permission: 'granted', existing: false });
+
+  renderSettings();
+  await userEvent.click(await findToggle());
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Bildirim açılamadı. Lütfen tekrar dene.',
+  );
+  expect(push.subscription.unsubscribe).toHaveBeenCalledTimes(1);
+  expect(
+    mockApi.callsTo('POST', '/api/notifications/unsubscribe'),
+  ).toHaveLength(1);
+  expect(await readNotifyConfig()).toBeNull();
+  expect((await getSettings()).notifyDailyEnabled).toBe(false);
 });
 
 test('desteklenmeyen tarayıcıda anahtar kapalıdır', async () => {

@@ -1,5 +1,7 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { AuthProvider } from '@/app/AuthProvider';
+import { SettingsProvider, useAppSettings } from '@/app/SettingsProvider';
 import { CURRICULUM } from '@/data/curriculum';
 import { getSettings } from '@/db/repositories';
 import { readNotifyConfig, writeNotifyConfig } from '@/features/notifications/notifyConfig';
@@ -12,6 +14,7 @@ import {
 } from '@/test/mockApi';
 import { installPushMock, type PushMock } from '@/test/pushMock';
 import { TEST_AUTH_USER, renderApp } from '@/test/renderApp';
+import { NotificationSync, SETTINGS_UPSERT_DELAY_MS } from './NotificationSync';
 
 const ENABLED_CONFIG = {
   enabled: true,
@@ -57,6 +60,61 @@ function syncRoutes(extra: Record<string, MockApiReply> = {}): Record<string, Mo
   };
 }
 
+/**
+ * Minimal signed-in provider tree for NotificationSync. It exposes the real
+ * `updateSettings` so the debounce test does not depend on which Settings tab
+ * renders the exam-date input (Task 8 moves it behind the Sınav tab).
+ */
+function SyncHarness() {
+  const { updateSettings, loading } = useAppSettings();
+
+  return (
+    <>
+      <NotificationSync />
+      <button
+        type="button"
+        disabled={loading}
+        onClick={() => void updateSettings({ examDate: '2027-06-20' })}
+      >
+        Sınav tarihini değiştir
+      </button>
+    </>
+  );
+}
+
+function renderSyncHarness() {
+  return render(
+    <AuthProvider
+      initialAuth={{
+        status: 'signedIn',
+        user: TEST_AUTH_USER,
+        csrfToken: 'test-csrf-token',
+      }}
+    >
+      <SettingsProvider>
+        <SyncHarness />
+      </SettingsProvider>
+    </AuthProvider>,
+  );
+}
+
+/**
+ * fake-indexeddb schedules its callbacks with the Node `setImmediate`, which
+ * stays real while only `setTimeout` is faked. A few turns flush the immediate
+ * device-record write without advancing the debounce clock.
+ */
+async function flushTasks(count = 20): Promise<void> {
+  const schedule = (
+    globalThis as typeof globalThis & {
+      setImmediate: (callback: () => void) => void;
+    }
+  ).setImmediate;
+
+  for (let index = 0; index < count; index += 1) {
+    await new Promise<void>((resolve) => schedule(resolve));
+  }
+}
+
 test('açık ayarda aboneliği ve sunucu kaydını tazeler', async () => {
   await seedOnboarded(CURRICULUM, {
     notifyDailyEnabled: true,
@@ -82,12 +140,15 @@ test('açık ayarda aboneliği ve sunucu kaydını tazeler', async () => {
   });
 });
 
-test('sınav tarihi değişince 2 sn sonra sunucuya yazar', async () => {
+test('sınav tarihi değişince cihaz kaydı hemen, sunucu kaydı 2 sn sonra güncellenir', async () => {
   await seedOnboarded(CURRICULUM, { notifyDailyEnabled: true });
-  mockApi = installMockApi(syncRoutes());
+  mockApi = installMockApi({
+    'GET /api/notifications/config': { body: ENABLED_CONFIG },
+    'POST /api/notifications/subscribe': { body: { ok: true } },
+  });
   push = installPushMock({ permission: 'granted' });
 
-  renderApp('/ayarlar');
+  renderSyncHarness();
 
   await waitFor(() => {
     expect(
@@ -95,22 +156,40 @@ test('sınav tarihi değişince 2 sn sonra sunucuya yazar', async () => {
     ).toHaveLength(1);
   });
 
-  fireEvent.change(await screen.findByLabelText('Sınav tarihi'), {
-    target: { value: '2027-06-20' },
-  });
+  // The first mount only records the starting values; if it scheduled the
+  // debounce, a second POST would appear even without a settings change.
+  await new Promise((resolve) => setTimeout(resolve, SETTINGS_UPSERT_DELAY_MS + 100));
+  expect(mockApi.callsTo('POST', '/api/notifications/subscribe')).toHaveLength(1);
 
-  await waitFor(
-    () => {
-      expect(
-        mockApi?.callsTo('POST', '/api/notifications/subscribe').at(-1)?.body,
-      ).toMatchObject({ examDate: '2027-06-20' });
-    },
-    { timeout: 4_000 },
-  );
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  fireEvent.click(screen.getByRole('button', { name: 'Sınav tarihini değiştir' }));
+
+  // The service worker's IndexedDB record is written before the debounce.
+  await act(async () => {
+    await flushTasks();
+  });
+  expect((await readNotifyConfig())?.examDate).toBe('2027-06-20');
+  expect(mockApi.callsTo('POST', '/api/notifications/subscribe')).toHaveLength(1);
+
+  // The server upsert waits the full debounce window.
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(SETTINGS_UPSERT_DELAY_MS - 1);
+  });
+  expect(mockApi.callsTo('POST', '/api/notifications/subscribe')).toHaveLength(1);
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1);
+  });
+  vi.useRealTimers();
+
+  await waitFor(() => {
+    expect(
+      mockApi?.callsTo('POST', '/api/notifications/subscribe'),
+    ).toHaveLength(2);
+  });
   expect(
-    mockApi.callsTo('POST', '/api/notifications/subscribe'),
-  ).toHaveLength(2);
-  expect(await readNotifyConfig()).toMatchObject({ examDate: '2027-06-20' });
+    mockApi.callsTo('POST', '/api/notifications/subscribe').at(-1)?.body,
+  ).toMatchObject({ examDate: '2027-06-20' });
 });
 
 test('izin düşünce ayarı kapatır ve aboneliği kaldırır', async () => {

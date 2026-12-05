@@ -105,8 +105,8 @@ npm run test:e2e
 - **Senkron:** Kitaplar, plan, konular, denemeler, notlar ve hesap ayarları
   push/pull ile eşitlenir. Değişiklikler kuyruğa girer; açılışta, internet
   gelince, sekmede ve 5 dakikada bir gönderilir. Başarısız satırlar 5 denemeye
-  kadar bekler; kalıcı hatalar Ayarlar → Senkron'da "Gönderilemeyen kayıt"
-  olarak görünür.
+  kadar bekler; kalıcı hatalar Ayarlar → Veriler → Senkron durumu'nda
+  "Gönderilemeyen kayıt" olarak görünür.
 - **Çevrimdışı:** İnternet yokken okuma/yazma yerelde çalışır; bağlantı gelince
   kuyruk gönderilir. `401` gelirse giriş ekranı gösterilir, yerel veri
   silinmez.
@@ -114,8 +114,8 @@ npm run test:e2e
   tek seferlik taşınabilir. Taşıma kopyalar; eski DB silinmez; kimlikler
   korunur. Hesap doluysa otomatik birleştirme yapılmaz.
 - **Fotoğraflar/ekler:** Yalnızca cihazda; sunucuya yüklenmez.
-- **Veri indirme / hesap silme:** Ayarlar → Hesap'tan JSON indir veya şifreyle
-  hesabı kalıcı sil. Silme, kullanıcı satırlarını ve oturumları kaldırır;
+- **Veri indirme / hesap silme:** Ayarlar → Güvenlik'ten JSON indir veya
+  şifreyle hesabı kalıcı sil. Silme, kullanıcı satırlarını ve oturumları kaldırır;
   sunucu yedeklerindeki kopyalar en fazla 14 gün içinde döner.
 
 ## Kitaplar, konu durumu ve haftalık plan
@@ -183,7 +183,7 @@ npx playwright install chromium
   aktarım, reklam, analitik veya üçüncü taraf izleme yoktur.
 - Kayıt sırasında aydınlatma metni onayı alınır; sürüm ve zaman saklanır.
 - Haklar: verilere erişme, düzeltme, silme, itiraz ve taşınabilir kopya.
-  Ayarlar → Hesap'tan JSON indirebilir, hesabını silebilirsin.
+  Ayarlar → Güvenlik'ten JSON indirebilir, hesabını silebilirsin.
 - Hesap silindiğinde kullanıcı satırları, oturumlar ve bağlı kayıtlar silinir;
   yedeklerdeki kopyalar en fazla 14 gün içinde döner.
 - Aydınlatma metni `/#/gizlilik` adresinde; 18 yaş altı kullanıcılar ve veli
@@ -195,7 +195,7 @@ npx playwright install chromium
 
 Veriler IndexedDB'de tutulur. Tarayıcı verilerini temizlersen, cihaz
 değiştirirsen veya iOS depolamayı boşaltırsa yerel kopya kaybolabilir.
-**Ayarlar → Yedekleme → Yedek indir** ile zip yedeği al ve düzenli olarak
+**Ayarlar → Veriler → Yedek indir** ile zip yedeği al ve düzenli olarak
 güncelle. Zip; sayfa bazlı kitapları, okuma kayıtlarını, haftalık planı ve
 görevleri, konu durumlarını, denemeleri, notları, fotoğrafları ve ekleri;
 ayrıca salt okunur eski test/çizelge kayıtlarını içerir. Geri yükleme mevcut
@@ -333,6 +333,70 @@ Canlı yedekler kişisel veri içerir: indirirken şifrele (`7z a -p...` veya
 `gpg`), güvenli kanal kullan, test sonrası yerel kopyayı sil. Yedek
 dosyalarını repoya veya herkese açık bir alana koyma. Staging yedeği yalnızca
 uydurma test verisi içermelidir.
+
+## Günlük bildirim (Web Push)
+
+Uygulama kapalıyken günde bir kez "sınava kaç gün kaldı" bildirimi gönderir.
+Bildirim **varsayılan olarak kapalıdır**; öğrenci **Ayarlar → Bildirimler**'den
+**Her gün sınav geri sayımı** anahtarını açar ve saatini seçer (varsayılan
+**20:00**, yalnızca tam saat). Metin cihazda, son senkronlanan sınav adı ve
+tarihinden üretilir; sunucu **payload'sız** push yollar, sınav bilgisi push
+servisine gitmez. Zamanlama arka planda `Europe/Istanbul` saatine göre yapılır;
+arayüzde "TSİ" etiketi gösterilmez. Bekleyen bildirimin TTL'i Türkiye saatiyle
+gece yarısında dolar; dünün bildirimi ertesi güne sarkmaz. iPhone/iPad'de
+bildirim yalnızca **Ana Ekrana Ekle** ile kurulmuş uygulamada ve iOS 16.4+ ile
+çalışır.
+
+Sunucuda bir kez VAPID anahtarı üret; dosya `public_html` **dışında** ve izni
+`600` olmalı:
+
+```bash
+# VAPID anahtarı (bir kez, public_html dışında)
+openssl ecparam -genkey -name prime256v1 -noout \
+  -out /home/u2964068/kocluk-vapid.pem
+chmod 600 /home/u2964068/kocluk-vapid.pem
+```
+
+Canlı config'e (`/home/u2964068/kocluk-config.php`) `push` bloğunu ekle:
+
+```php
+'push' => [
+    // VAPID private key PEM; public_html dışında, 0600.
+    'private_key_file' => '/home/u2964068/kocluk-vapid.pem',
+    // `mailto:` yerine site adresi: push servisine e-posta adresi gitmez.
+    'subject' => 'https://zirveacademy.com',
+],
+```
+
+Public key çalışma anında private key'den türetilir; ayrıca saklanmaz, repoya
+veya `public_html` içine konmaz. Anahtar yoksa/okunamıyorsa bildirim anahtarı
+kapalı kalır ve arayüz "Sunucuda bildirim yapılandırılmadı." gösterir.
+
+Deploy sırası: önce migration **007** (`php api/bin/migrate.php`), sonra yeni
+API ve istemci. `push_subscriptions` tablosu yokken abonelik uçları hata verir;
+VAPID anahtarı yokken `subscribe` `503 push_not_configured` döner.
+
+cPanel → **Cron Jobs** → saatlik, her saatin **:05**'inde:
+
+```bash
+# Saatlik bildirim cron'u (cPanel, :05)
+5 * * * * KOCLUK_CONFIG=/home/u2964068/kocluk-config.php \
+  /usr/local/bin/php /home/u2964068/public_html/api/bin/notifications.php \
+  >> /home/u2964068/kocluk-backups/notifications.log 2>&1
+```
+
+Cron, Türkiye saatine göre seçilen saatte aboneliklere günde en fazla bir kez
+push yollar; `last_sent_on` aynı gün ikinci gönderimi engeller, sınav tarihi
+geçmiş abonelikler atlanır. Log yalnızca toplam sayaçları (`sent`, `gone`,
+`failed`, `skipped`) içerir; endpoint veya kullanıcı bilgisi yazmaz.
+`notifications.log` dosyasını `chmod 600` yap. İlk kurulumda elle deneyebilirsin:
+
+```bash
+KOCLUK_CONFIG=/home/u2964068/kocluk-config.php \
+  /usr/local/bin/php /home/u2964068/public_html/api/bin/notifications.php --dry-run
+```
+
+Belirli bir saat için `--hour=20` eklenebilir.
 
 ## Yayınlama (cPanel / zirveacademy.com)
 

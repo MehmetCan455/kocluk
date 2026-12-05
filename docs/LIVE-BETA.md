@@ -79,7 +79,13 @@ return [
         'from_address' => 'no-reply@zirveacademy.com',
         'from_name' => 'Zirve Akademi',
     ],
-    'privacy_version' => '2026-11-24',
+    'privacy_version' => '2026-12-05',
+    // Günlük Web Push; ayrıntı ve VAPID üretimi README'deki
+    // "Günlük bildirim (Web Push)" bölümünde.
+    'push' => [
+        'private_key_file' => '/home/u2964068/kocluk-vapid.pem',
+        'subject' => 'https://zirveacademy.com',
+    ],
     'backup' => [
         'dir' => '/home/u2964068/kocluk-backups',
         'offsite_dir' => '',
@@ -147,6 +153,25 @@ Yedekler `/home/u2964068/kocluk-backups/` altında, `public_html` dışında.
 5. Telefonda uçak modu → tikle → interneti aç → senkronu doğrula.
 6. Çıkış/giriş; veri kalmalı.
 7. Telefonda “Ana ekrana ekle” ile PWA açılışını dene.
+
+### Günlük bildirim (varsayılan kapalı)
+
+Bildirimler **varsayılan olarak kapalıdır**. İsteyen öğrenci **Ayarlar →
+Bildirimler → Her gün sınav geri sayımı** anahtarını açar ve **Bildirim
+saati**ni seçer (varsayılan **20:00**). Saat yalnızca "20:00" gibi gösterilir;
+arayüzde "TSİ" etiketi yoktur, zamanlama arka planda Türkiye saatine göre
+yapılır.
+
+- **iPhone/iPad:** Önce Safari'de **Paylaş → Ana Ekrana Ekle**; bildirim
+  yalnızca kurulu uygulamada ve iOS 16.4+ sürümde çalışır. Safari sekmesinde
+  anahtar kapalıdır ve uygulama bunu açıklar.
+- **Android/Chrome ve masaüstü:** Kurulu uygulamada veya sekmede çalışır.
+- **"Örnek bildirim göster":** Yalnızca o cihazda gösterir; sunucudan test
+  push'u gönderilmez.
+- **Metin:** `{sınav adı} için {N} gün kaldı`; sınav günü "Bugün sınav günü.
+  Başarılar!".
+- **Kapatma:** Anahtar kapatılınca cihaz aboneliği silinir; çıkışta ve hesap
+  değişiminde de eski hesabın bildirimi kesilir.
 
 ## 8. Geri dönüş
 

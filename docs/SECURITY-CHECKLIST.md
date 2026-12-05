@@ -23,6 +23,7 @@
 | Güvenlik başlıkları | ✅/⚠️ | API'de HSTS dahil; statik kök HSTS cPanel'de doğrulanacak |
 | Yedekleme | ✅/⚠️ | Günlük + PDO fallback + **tüm kopyalarda 14 gün**; offsite ve restore tatbikatı açık |
 | KVKK | ⚠️ | Metin ve akış var; hukuki inceleme ve canlı süreçler açık |
+| Web Push / VAPID | ✅ Kod + test | Payload'sız push, endpoint allowlist, VAPID `0600` ve `public_html` dışı; canlı cihaz testi açık |
 | Staging verisi | ✅/⚠️ | Config yol/Host ile fail-closed + ayrı DB kuralı yazılı; ortam henüz kurulmadı |
 | Bağımlılık denetimi | ⚠️ | 4 moderate yalnızca build/dev zincirinde; yüksek/kritik yok |
 
@@ -70,6 +71,17 @@ Açık güvenlik bulguları:
 | `git diff --check` | ✅ Boşluk hatası yok |
 | GitHub Actions `CI` (run 45546836308) | ✅ `web`, `e2e`, `api` (257 PHPUnit testi, 3105 assertion) yeşil |
 | Staging/canlı deploy | ⛔ Bu görevde yapılmadı |
+
+### Doğrulama kayıtları (2026-12-05)
+
+| Komut | Sonuç |
+|---|---|
+| `npm run typecheck` | ✅ Geçti |
+| `npm run test:run` | ✅ 86 dosya, 980 test geçti |
+| `npm run build` | ✅ Geçti; `dist/sw.js` `importScripts("push-sw.js")` içerir, `dist/push-sw.js` üretildi |
+| `npm run test:e2e -- tests/e2e/pwa.spec.ts tests/e2e/auth-sync.spec.ts tests/e2e/responsive.spec.ts` | ✅ 14/14 geçti |
+| PHPUnit | ⏭️ Bu makinede PHP/MariaDB yok; CI `api` işinde çalışır |
+| Canlı cihaz push testi | ⛔ Deploy sonrası manuel (Android + kurulu iPhone) |
 
 ---
 
@@ -355,6 +367,42 @@ Açık güvenlik bulguları:
 - [ ] **Blocker:** Yedekten geri dönüş tatbikatı yapıldı; süre kaydedildi.
 - [ ] **Blocker:** KVKK 72 saat bildirimi için şablon ve sorumlu atandı.
 - [ ] **İzleme:** Log/DB erişimleri ve olağan dışı 429/401 artışları izleniyor.
+
+## 18. Web Push (günlük bildirim)
+
+- [x] VAPID private key `public_html` dışında
+      (`/home/u2964068/kocluk-vapid.pem`), izin `600`; repoda veya
+      `public_html` içinde yok. Public key çalışma anında private key'den
+      türetilir, ayrıca saklanmaz. VAPID `sub` alanı `mailto:` değil,
+      `https://zirveacademy.com`.
+- [x] Abonelik endpoint'i https, port yok/443, kullanıcı bilgisi yok ve push
+      servisi allowlist'inde (`fcm.googleapis.com`,
+      `push.services.mozilla.com`, `updates.push.services.mozilla.com`,
+      `web.push.apple.com`, `push.samsungosp.com`, `notify.windows.com`,
+      `wns2-*.notify.windows.com`) olmalı; bilinmeyen host `validation_failed`
+      ile reddedilir (SSRF koruması).
+- [x] Push **payload'sızdır**; yalnızca boş push isteği gider, sınav adı/tarihi
+      cihazda kalır. `p256dh`/`auth` saklanmaz (KVKK veri minimizasyonu).
+      `Topic: yks-daily`, TTL Türkiye saatiyle gece yarısına kadardır.
+- [x] `subscribe`/`unsubscribe` oturum + CSRF ister; `config` oturum ister.
+      VAPID yoksa `subscribe` `503 push_not_configured`, `config`
+      `enabled:false` döner.
+- [x] Cron logu yalnızca toplam sayaçları (`sent`, `gone`, `failed`, `skipped`)
+      içerir; endpoint veya kullanıcı bilgisi yazılmaz. `notifications.log`
+      `public_html` dışında ve `600` olmalı.
+- [x] Hesap silmede `push_subscriptions` satırları kullanıcıyla birlikte
+      silinir. Dışa aktarmada `pushSubscriptions` bölümü yer alır
+      (`formatVersion` 3); endpoint yetki URL'si olduğu için yalnızca hesap
+      sahibine indirilir.
+- [x] Çıkışta, hesap değişiminde, yerel veri temizlemede ve yedek geri
+      yüklemede cihaz aboneliği ile `zirve-notify` kaydı temizlenir; yedekten
+      gelen bildirim anahtarı kapalıya zorlanır.
+- [ ] **Blocker:** Canlıda VAPID anahtarı üretildi, config `push` bloğu eklendi;
+      dosya `600` ve `public_html` dışında doğrulandı.
+- [ ] **Blocker:** Saatlik `:05` bildirim cron'u kuruldu; `--dry-run` çalıştı,
+      `notifications.log` içinde kişisel veri olmadığı kontrol edildi.
+- [ ] **Blocker:** Gerçek Android + kurulu iPhone (iOS 16.4+) cihazda bildirim
+      alındı, saat değiştirildi, kapatıldı ve çıkışta kesildi.
 
 ---
 

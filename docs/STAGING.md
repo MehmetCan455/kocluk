@@ -104,7 +104,7 @@ return [
         'from_address' => 'staging-no-reply@zirveacademy.com',
         'from_name' => 'Zirve Akademi Staging',
     ],
-    'privacy_version' => '2026-11-24',
+    'privacy_version' => '2026-12-05',
     'backup' => [
         'dir' => '/home/u2964068/kocluk-staging-backups',
         'offsite_dir' => '',

@@ -1,6 +1,6 @@
 # Zirve Akademi — Proje Durumu, Kurallar ve Oturum Hafızası
 
-> **Son güncelleme:** 2026-11-30
+> **Son güncelleme:** 2026-12-05
 > **Amaç:** Yeni bir oturum/agent, projeyi sıfırdan öğrenmeden kaldığı yerden devam edebilsin.
 > **Öncelik:** Bu dosya ile `README.md` veya `docs/*` çelişirse **bu dosyadaki güncel durum esas alınır**.
 > **Sır kuralı:** DB/e-posta şifresi, davet kodu, oturum tokenı bu dosyaya yazılmaz.
@@ -36,7 +36,7 @@
 | GitHub Pages | Otomatik deploy **kapalı** (`workflow_dispatch`); canlı cPanel'den |
 | Ana dal | `main`, çalışma ağacı temiz |
 | Beta | Canlı kapalı beta; 10 kişiye açılım kullanıcının kontrolünde |
-| Aktif çalışma | `fix/local-recovery` — `main`’e merge edildi (`c92842e`), GitHub CI (web/e2e/api) yeşil; `dist` build hazır (`index-BXloi4YO.js`); canlı deploy kullanıcıda |
+| Aktif çalışma | `feat/gunluk-bildirim` — günlük YKS bildirimi + ayar sekmeleri tamamlandı; `main`’e merge ve canlı deploy kullanıcı onayında |
 
 > Build hash'i her deploy'da değişir. Canlı sürümü doğrulamak için
 > `https://zirveacademy.com/` HTML'indeki `assets/index-*.js` ile yerel
@@ -81,6 +81,7 @@
 - **Hesap:** Kayıt (davet kodlu), giriş/çıkış, şifre sıfırlama, e-posta doğrulama (isteğe bağlı), görünen ad.
 - **Senkron:** Push/pull/status/full; çevrimdışı kuyruk, dead-letter, iki cihaz arası eşitleme.
 - **KVKK:** Aydınlatma metni + rıza, veri indirme (JSON), hesap silme, 18 yaş altı veli izni notu.
+- **Bildirimler:** Ayarlar → Bildirimler'de günlük YKS geri sayımı anahtarı (varsayılan kapalı) ve saat seçimi; uygulama kapalıyken payload'sız Web Push.
 - **PWA:** Ana ekrana ekleme, çevrimdışı açılış, sürüm güncelleme bildirimi.
 - **Yedek:** Uygulama içi cihaz yedeği + sunucuda günlük DB yedeği.
 
@@ -332,6 +333,7 @@ Migration yalnızca gerektiğinde bir kez:
 
 | Tarih | Konu | Durum / commit |
 |---|---|---|
+| 2026-12-05 | Günlük YKS bildirimi + ayar sekmeleri | Web Push (`007`), altı sekmeli Ayarlar, KVKK `2026-12-05` — `feat/gunluk-bildirim`; canlı deploy bekliyor |
 | 2026-11-29 | Yerel veri kurtarma: pull-side ders/konu rekey + yerel veri temizleme paneli | Ortak `applyCanonicalWithRekey`/`rekeyReferences`, Ayarlar → Sorun giderme → Yerel veriyi temizle — `main`’e merge edildi (`c92842e`), CI yeşil; canlı deploy bekliyor |
 | 2026-11-28 | Plan önizleme + test PDF + dokunmatik düzenleme | `chunkSizes`/006, jsPDF/Roboto, dokun-düzenle — `feat/preview-pdf-touch` (canlıda, `5a216d5`) |
 | 2026-11-26 | Sayfa zinciri eklendi | Yeni `schedulePageChains` tablosu, panel/reconcile/backup v7 — `2fd9775` ile `main`'e merge edildi; canlı istemci build'i doğrulandı, API/migration 004/005 doğrulanmadı |
@@ -361,6 +363,7 @@ Migration yalnızca gerektiğinde bir kez:
 12. **Özel dağılım geri dönüş eşiği:** `chunk_sizes` dolu tek zincir varsa eski istemci dağılımı legacy formülle yeniden yazar; istemci geri alımı desteklenmez. Kapı sorgusu `SELECT COUNT(*) FROM schedule_page_chains WHERE chunk_sizes IS NOT NULL;` — sonuç `0` değilse ileriye dönük düzeltme yapılır. Yeni istemci yayındayken API/migration tek başına geri alınmaz (yeni istemci `chunkSizes` gönderir, eski API reddeder → dead-letter). Ayrıntı: `docs/ROLLBACK.md`.
 13. **006 deploy sırası:** `006_page_chain_chunk_sizes.sql` → API → istemci. Migration önce çalışmazsa yeni istemcinin `chunkSizes` push’u sunucuda bilinmeyen alan olur.
 14. **Mevcut bozuk cihazlar kendiliğinden onarılmaz:** pull-side rekey yalnızca bundan sonraki çakışmaları engeller; eski ders id’leri zaten silindiği için eşleme kalmamıştır. Bu cihazlarda yeni sürüm deploy edildikten sonra **Ayarlar → Sorun giderme → Yerel veriyi temizle** kullanılır (yedek alıp onay kutusunu işaretleyerek). Düğme yalnızca cihazdaki kopyayı siler; sunucudaki hesap verisi korunur.
+15. **007 / bildirim deploy sırası:** önce VAPID anahtarı (`0600`, `public_html` dışı) + config `push` bloğu, sonra migration **007**, sonra API + `api/bin/notifications.php`, en son istemci. Tablo yokken abonelik uçları hata verir; VAPID yokken `subscribe` `503 push_not_configured` döner ve arayüzde anahtar kapalı kalır. Saatlik cron `:05`; log yalnızca toplam sayaç içerir.
 
 ---
 
@@ -379,6 +382,8 @@ Migration yalnızca gerektiğinde bir kez:
 - [ ] Canlıda deploy edilmiş sürümün smoke testi: özel dağılımlı zincir oluştur, yenile; test PDF indir; telefonda çipe dokunup düzenle/sil.
 - [ ] Dexie v9 ve özel dağılım (`chunk_sizes`) geri dönüş kurallarını (`docs/ROLLBACK.md`) bir kez daha oku; kapı sorgusunu not et.
 - [x] `fix/local-recovery`: `main`’e merge edildi (`c92842e`), CI (web/e2e/api) yeşil, `dist` build hazır (`index-BXloi4YO.js`); canlı deploy kullanıcıda.
+- [ ] `feat/gunluk-bildirim`: canlı deploy (VAPID + config → 007 → API/cron → istemci) ve gerçek Android + kurulu iPhone bildirim testi kullanıcıda.
+- [ ] `feat/gunluk-bildirim` PHPUnit testlerinin CI `api` işinde yeşil olduğunu doğrula (yerelde PHP/MariaDB yok).
 
 ---
 
@@ -396,6 +401,14 @@ Migration yalnızca gerektiğinde bir kez:
 ---
 
 ## 13. Oturum kayıtları
+
+### 2026-12-05 — Günlük YKS bildirimi + ayar sekmeleri (`feat/gunluk-bildirim`)
+
+- Ne yapıldı: Ayarlar altı sekmeye ayrıldı (Hesap, Güvenlik, Sınav, Bildirimler, Veriler, Uygulama); `AccountPanel` dört parçaya bölündü. **Ayarlar → Bildirimler**'e varsayılan kapalı "Her gün sınav geri sayımı" anahtarı ve saat seçimi (varsayılan 20:00) eklendi. Web Push: `push_subscriptions` (007), `push` config'i, subscribe/unsubscribe/config uçları, VAPID/ES256 gönderici, payload'sız push (`Topic: yks-daily`, TTL Türkiye saatiyle gece yarısı), saatlik cron. Bildirim metni cihazda `zirve-notify` IndexedDB kaydından üretilir; `public/push-sw.js` Workbox `importScripts` ile yüklenir. Çıkış/hesap silme/hesap değişimi/yerel sıfırlama/yedek geri yüklemede abonelik temizlenir. KVKK metni push servislerini alıcı/yurt dışı aktarım olarak ekler; `privacy_version` **2026-12-05**.
+- Değişen dosyalar / commit: `b195cd4` … `6dac088` (15 commit) + bu docs/dist commit'i. Ana dosyalar: `api/migrations/007_push_subscriptions.sql`, `api/src/Push/*`, `api/bin/notifications.php`, `api/config.example.php`, `src/features/notifications/*`, `public/push-sw.js`, `vite.config.ts`, `src/features/settings/*`, `PrivacyPage.tsx`.
+- Test sonucu: `npm run typecheck` ✅; Vitest **86 dosya / 980 test** ✅; `npm run build` ✅ (`dist/sw.js` → `importScripts("push-sw.js")`, `dist/push-sw.js` üretildi); Playwright pwa/auth-sync/responsive **14/14** ✅. PHPUnit bu makinede çalıştırılmadı (PHP/MariaDB yok); CI `api` işine bırakıldı.
+- Deploy sırası: (1) VAPID anahtarı (`0600`, `public_html` dışı) + config `push` bloğu, (2) migration **007**, (3) yeni API + `api/bin/notifications.php`, (4) saatlik `:05` cron + `--dry-run`, (5) istemci `dist/`, (6) `/api/notifications/config` ve bir cihazda abonelik doğrulaması. Geri alma: cron'u kaldır, istemciyi geri al; tablo kullanılmadan kalabilir.
+- Açık kalan: Gerçek push teslimi yalnızca deploy sonrası Android + kurulu iPhone'da (iOS 16.4+) elle doğrulanır; PHPUnit CI'da yeşil olmalı; canlı deploy kullanıcı onayında.
 
 ### 2026-11-30 — Yerel veri kurtarma merge + release hazırlığı
 

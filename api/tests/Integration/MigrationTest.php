@@ -40,6 +40,7 @@ final class MigrationTest extends TestCase
         'topic_progress',
         'user_settings',
         'sync_changes',
+        'push_subscriptions',
     ];
 
     private const SYNC_TABLES = [
@@ -398,6 +399,20 @@ final class MigrationTest extends TestCase
 
         self::assertIsArray($row);
         self::assertSame('idx_sync_changes_changed_at', $row['index_name']);
+    }
+
+    public function test_push_subscriptions_table_is_created_and_reapplied(): void
+    {
+        $columns = TestDatabase::database()->fetchAll('SHOW COLUMNS FROM `push_subscriptions`');
+        $names = array_column($columns, 'Field');
+
+        self::assertContains('user_id', $names);
+        self::assertContains('endpoint_hash', $names);
+        self::assertContains('hour', $names);
+        self::assertContains('last_sent_on', $names);
+
+        // İkinci çalıştırma hata vermez.
+        self::assertSame([], TestDatabase::migrate());
     }
 
     public function test_running_migrations_again_is_a_no_op(): void

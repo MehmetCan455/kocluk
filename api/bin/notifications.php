@@ -34,7 +34,15 @@ $hour = null;
 
 foreach (array_slice($argv, 1) as $argument) {
     if (str_starts_with($argument, '--hour=')) {
-        $hour = (int) substr($argument, strlen('--hour='));
+        $value = substr($argument, strlen('--hour='));
+
+        if (!ctype_digit($value)) {
+            fwrite(STDERR, "--hour 0-23 olmalı.\n");
+            exit(2);
+        }
+
+        $hour = (int) $value;
+
         if ($hour < 0 || $hour > 23) {
             fwrite(STDERR, "--hour 0-23 olmalı.\n");
             exit(2);

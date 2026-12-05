@@ -279,7 +279,7 @@ test('örnek bildirim yalnızca cihazda gösterilir', async () => {
 
   await waitFor(() => {
     expect(push?.showNotification).toHaveBeenCalledWith(
-      expect.stringContaining('YKS 2027 için'),
+      expect.stringContaining('196 gün kaldı · YKS 2027'),
       expect.objectContaining({ tag: 'yks-daily-preview' }),
     );
   });

@@ -95,7 +95,7 @@ test('TSİ sınırı ve metin service worker tarafında da aynı', () => {
   expect(api.istanbulDateKey(now)).toBe('2026-12-05');
   expect(api.daysUntilExam('2027-06-19', now)).toBe(196);
   expect(api.buildDailyMessage({ examName: 'YKS 2027', examDate: '2027-06-19' }, now))
-    .toEqual({ title: 'YKS 2027 için 196 gün kaldı', body: 'Bugünkü planına bir göz at.' });
+    .toEqual({ title: '196 gün kaldı · YKS 2027', body: 'Bugünkü planına bir göz at.' });
 });
 
 test('sıfır, geçmiş ve geçersiz tarih kuralları message.ts ile aynı', () => {
@@ -174,7 +174,7 @@ test('push olayı kayıttaki sınav bilgisinden geri sayım metni üretir', asyn
   await pending;
 
   expect(calls).toHaveLength(1);
-  expect(calls[0].title).toMatch(/^YKS 2027 için \d+ gün kaldı$/);
+  expect(calls[0].title).toMatch(/^\d+ gün kaldı · YKS 2027$/);
   expect(calls[0].options).toMatchObject({
     body: 'Bugünkü planına bir göz at.',
     icon: `${SCOPE}pwa-192x192.png`,

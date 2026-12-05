@@ -82,7 +82,7 @@ export function buildDailyMessage(
   }
 
   return {
-    title: `${config.examName} için ${days} gün kaldı`,
+    title: `${days} gün kaldı · ${config.examName}`,
     body: 'Bugünkü planına bir göz at.',
   };
 }

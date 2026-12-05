@@ -1467,7 +1467,7 @@ test('gün farkını ve metni üretir', () => {
   expect(daysUntilExam('2027-06-19', now)).toBe(196);
   expect(buildDailyMessage({ examName: 'YKS 2027', examDate: '2027-06-19' }, now))
     .toEqual({
-      title: 'YKS 2027 için 196 gün kaldı',
+      title: '196 gün kaldı · YKS 2027',
       body: 'Bugünkü planına bir göz at.',
     });
   expect(buildDailyMessage({ examName: 'YKS 2027', examDate: '2026-12-05' }, now).title)
@@ -1541,7 +1541,7 @@ export function buildDailyMessage(
   }
 
   return {
-    title: `${config.examName} için ${days} gün kaldı`,
+    title: `${days} gün kaldı · ${config.examName}`,
     body: 'Bugünkü planına bir göz at.',
   };
 }
@@ -2058,7 +2058,7 @@ test('TSİ sınırı ve metin service worker tarafında da aynı', () => {
   expect(api.istanbulDateKey(now)).toBe('2026-12-05');
   expect(api.daysUntilExam('2027-06-19', now)).toBe(196);
   expect(api.buildDailyMessage({ examName: 'YKS 2027', examDate: '2027-06-19' }, now))
-    .toEqual({ title: 'YKS 2027 için 196 gün kaldı', body: 'Bugünkü planına bir göz at.' });
+    .toEqual({ title: '196 gün kaldı · YKS 2027', body: 'Bugünkü planına bir göz at.' });
 });
 ```
 

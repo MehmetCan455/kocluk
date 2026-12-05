@@ -16,7 +16,7 @@ test('gün farkını ve metni üretir', () => {
   expect(
     buildDailyMessage({ examName: 'YKS 2027', examDate: '2027-06-19' }, now),
   ).toEqual({
-    title: 'YKS 2027 için 196 gün kaldı',
+    title: '196 gün kaldı · YKS 2027',
     body: 'Bugünkü planına bir göz at.',
   });
   expect(

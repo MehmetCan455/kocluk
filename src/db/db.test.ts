@@ -111,6 +111,8 @@ test('varsayılan ayarları döner ve yamayı saklar', async () => {
     hiddenSubjects: [],
     geometryMode: 'separate',
     scheduleMode: 'manual',
+    notifyDailyEnabled: false,
+    notifyDailyHour: 20,
   });
   expect(await getSettings()).toMatchObject(DEFAULT_SETTINGS);
   await patchSettings({ profileName: 'Deniz', aytAlan: 'sayisal' });

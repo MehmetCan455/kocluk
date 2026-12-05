@@ -69,6 +69,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   hiddenSubjects: [],
   geometryMode: 'separate',
   scheduleMode: 'manual',
+  notifyDailyEnabled: false,
+  notifyDailyHour: 20,
 };
 
 export async function getSettings(): Promise<AppSettings> {

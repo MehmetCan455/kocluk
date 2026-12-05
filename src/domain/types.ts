@@ -273,6 +273,10 @@ export interface AppSettings {
   hiddenSubjects: string[];
   geometryMode: GeometryMode;
   scheduleMode: ScheduleMode;
+  /** Cihaz ayarı: günlük geri sayım bildirimi açık mı. */
+  notifyDailyEnabled: boolean;
+  /** Cihaz ayarı: bildirim saati, 0-23 (Europe/Istanbul). */
+  notifyDailyHour: number;
 }
 
 export interface Progress {

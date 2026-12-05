@@ -425,6 +425,26 @@ test('geri yükleme lastBackupAt satırını siler', async () => {
   expect((await getSettings()).lastBackupAt).toBeUndefined();
 });
 
+test('yedekten gelen bildirim anahtarı kapalıya zorlanır', async () => {
+  await patchSettings({ notifyDailyEnabled: true });
+  const exported = await exportBackup();
+
+  await resetDb();
+  await importBackup(new File([exported], 'bildirim.zip'));
+
+  expect((await getSettings()).notifyDailyEnabled).toBe(false);
+});
+
+test('yedekteki bildirim saati geri yüklenir', async () => {
+  await patchSettings({ notifyDailyEnabled: true, notifyDailyHour: 8 });
+  const exported = await exportBackup();
+
+  await resetDb();
+  await importBackup(new File([exported], 'bildirim-saat.zip'));
+
+  expect((await getSettings()).notifyDailyHour).toBe(8);
+});
+
 test('yinelenen seedKey mevcut veriyi değiştirmeden reddedilir', async () => {
   await fullSeed();
   const exported = await exportBackup();

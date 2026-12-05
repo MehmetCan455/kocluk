@@ -624,6 +624,8 @@ test('settings push hesap düzeyi alanları gönderir, cihaz ayarlarını gönde
   await database.settings.put({ key: 'profileName', value: 'Deniz' });
   await database.settings.put({ key: 'accent', value: '#FF0000' });
   await database.settings.put({ key: 'scheduleMode', value: 'manual' });
+  await database.settings.put({ key: 'notifyDailyEnabled', value: true });
+  await database.settings.put({ key: 'notifyDailyHour', value: 20 });
   await whenQueueIdle();
   expect(await pendingCount(database)).toBe(1);
 
@@ -642,6 +644,10 @@ test('settings push hesap düzeyi alanları gönderir, cihaz ayarlarını gönde
   });
   expect(change.row).not.toHaveProperty('accent');
   expect(change.row).not.toHaveProperty('scheduleMode');
+  // Notification settings are device-local; another device must not inherit
+  // them (design §6.3).
+  expect(change.row).not.toHaveProperty('notifyDailyEnabled');
+  expect(change.row).not.toHaveProperty('notifyDailyHour');
   expect(await pendingCount(database)).toBe(0);
 });
 

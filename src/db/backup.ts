@@ -130,6 +130,8 @@ const SETTING_VALUE_SCHEMAS = {
   hiddenSubjects: z.array(z.string()),
   geometryMode: z.enum(['separate', 'combined']),
   scheduleMode: z.enum(['upload', 'manual']),
+  notifyDailyEnabled: z.boolean(),
+  notifyDailyHour: z.number().int().min(0).max(23),
   // Internal startup-migration markers; device-level, but preserved in zips so
   // restoring an already repaired database does not shift tasks a second time.
   scheduleDayIndexVersion: z.number().int().nonnegative(),
@@ -1218,6 +1220,9 @@ export async function importBackup(file: File): Promise<ImportBackupResult> {
       // patchSettings intentionally skips undefined values. Delete the row so
       // a restored device never shows a backup date it did not create.
       await db.settings.delete('lastBackupAt');
+      // Bildirim anahtarı cihaz ayarıdır; başka cihazdan gelen yedek
+      // kendiliğinden abonelik açmasın.
+      await db.settings.delete('notifyDailyEnabled');
 
       // Restore semantics (review finding): the restored snapshot becomes the
       // local push authority. It is queued in full, the settings gate opens,

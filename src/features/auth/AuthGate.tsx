@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { closeActiveDb, openUserDb } from '@/db/dbManager';
 import { LegacyTransferPrompt } from '@/features/account/LegacyTransferPrompt';
+import { NotificationSync } from '@/features/notifications/NotificationSync';
 
 function isOneOf(pathname: string, paths: readonly string[]): boolean {
   return paths.includes(pathname);
@@ -148,6 +149,7 @@ export function AuthGate({ openDb = openUserDb, closeDb = closeActiveDb }: AuthG
     <LegacyTransferPrompt key={userId} userId={userId}>
       <SyncProvider key={userId}>
         <SettingsProvider>
+          <NotificationSync />
           <AppShell>
             <AppRoutes />
           </AppShell>

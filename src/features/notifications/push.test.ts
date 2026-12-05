@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { ApiError } from '@/lib/api';
 import { installMockApi, type MockApi } from '@/test/mockApi';
 import { installPushMock, type PushMock } from '@/test/pushMock';
@@ -8,11 +8,14 @@ import {
   previewPushNotification,
   pushSupport,
   registerPushSubscription,
+  SERVICE_WORKER_READY_TIMEOUT_MS,
   subscribePush,
+  teardownPush,
   unregisterPushSubscription,
   unsubscribePush,
   urlBase64ToUint8Array,
 } from '@/features/notifications/push';
+import { readNotifyConfig, writeNotifyConfig } from '@/features/notifications/notifyConfig';
 
 const config = {
   enabled: true,
@@ -28,6 +31,7 @@ afterEach(() => {
   push?.restore();
   mockApi = undefined;
   push = undefined;
+  vi.useRealTimers();
 });
 
 test('base64url değerini baytlara çevirir', () => {
@@ -188,4 +192,55 @@ test('push mock geri alınınca tarayıcı stub ları temizlenir', () => {
   expect('PushManager' in window).toBe(false);
   expect('serviceWorker' in navigator).toBe(false);
   expect(navigator.userAgent).not.toContain('iPhone');
+});
+
+test('abonelik kaldırılamasa bile cihaz kaydını temizler', async () => {
+  push = installPushMock();
+  push.subscription.unsubscribe.mockRejectedValueOnce(new Error('iptal edilemedi'));
+  await writeNotifyConfig({
+    userId: 'test-user',
+    examName: 'YKS 2027',
+    examDate: '2027-06-19',
+    updatedAt: new Date().toISOString(),
+  });
+
+  await teardownPush();
+
+  expect(await readNotifyConfig()).toBeNull();
+});
+
+test('hizmet çalışanı 10 sn içinde hazır olmazsa abonelik beklemeyi bırakır', async () => {
+  push = installPushMock();
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: { ready: new Promise(() => undefined) },
+  });
+  vi.useFakeTimers();
+
+  const pending = unsubscribePush();
+  const rejection = expect(pending).rejects.toThrow('service_worker_timeout');
+  await vi.advanceTimersByTimeAsync(SERVICE_WORKER_READY_TIMEOUT_MS);
+
+  await rejection;
+});
+
+test('abonelik zaman aşımına düşse de teardownPush kaydı siler', async () => {
+  push = installPushMock();
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: { ready: new Promise(() => undefined) },
+  });
+  await writeNotifyConfig({
+    userId: 'test-user',
+    examName: 'YKS 2027',
+    examDate: '2027-06-19',
+    updatedAt: new Date().toISOString(),
+  });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+  const pending = teardownPush();
+  await vi.advanceTimersByTimeAsync(SERVICE_WORKER_READY_TIMEOUT_MS);
+  await pending;
+
+  expect(await readNotifyConfig()).toBeNull();
 });

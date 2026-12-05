@@ -8,7 +8,14 @@
 
 import { api } from '@/lib/api';
 import { buildDailyMessage } from './message';
-import type { NotifyConfig } from './notifyConfig';
+import { clearNotifyConfig, type NotifyConfig } from './notifyConfig';
+
+/**
+ * `navigator.serviceWorker.ready` never settles when no registration is
+ * active, so every wait on it is bounded. The timer also keeps teardown from
+ * hanging on a broken service-worker state.
+ */
+export const SERVICE_WORKER_READY_TIMEOUT_MS = 10_000;
 
 export interface PushConfig {
   enabled: boolean;
@@ -68,7 +75,24 @@ export async function fetchPushConfig(): Promise<PushConfig> {
 }
 
 function registration(): Promise<ServiceWorkerRegistration> {
-  return navigator.serviceWorker.ready;
+  const ready = navigator.serviceWorker.ready;
+
+  return new Promise<ServiceWorkerRegistration>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('service_worker_timeout'));
+    }, SERVICE_WORKER_READY_TIMEOUT_MS);
+
+    ready.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
 }
 
 export async function getPushSubscription(): Promise<PushSubscription | null> {
@@ -91,6 +115,21 @@ export async function unsubscribePush(): Promise<boolean> {
   const subscription = await getPushSubscription();
   if (!subscription) return true;
   return subscription.unsubscribe();
+}
+
+/**
+ * Removes the device subscription and the local `zirve-notify` record. The
+ * local record is cleared even when the browser refuses to unsubscribe, so a
+ * service worker can never show the previous account's exam text.
+ */
+export async function teardownPush(): Promise<void> {
+  try {
+    await unsubscribePush();
+  } catch {
+    // The subscription may already be gone or the service worker unavailable.
+  } finally {
+    await clearNotifyConfig().catch(() => undefined);
+  }
 }
 
 export async function registerPushSubscription(input: {

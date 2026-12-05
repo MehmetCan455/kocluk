@@ -18,6 +18,8 @@ use Kocluk\Api\Tests\Support\TestDatabase;
  */
 final class PushSubscriptionTest extends ApiTestCase
 {
+    private const OTHER_EMAIL = 'beta@example.com';
+
     private string $vapidFile;
 
     protected function setUp(): void
@@ -98,6 +100,62 @@ final class PushSubscriptionTest extends ApiTestCase
             'endpoint' => $endpoint,
         ], ['X-CSRF-Token' => $csrf], $jar, $this->appWithPush());
         self::assertSame(200, $again->status());
+    }
+
+    public function test_subscribe_returns_503_when_push_not_configured(): void
+    {
+        $registration = $this->register();
+        $jar = $this->jar($registration);
+        $csrf = $this->csrf($registration);
+
+        $response = $this->post('/api/notifications/subscribe', [
+            'endpoint' => 'https://fcm.googleapis.com/wp/abc',
+            'hour' => 20,
+            'examDate' => '2027-06-19',
+        ], ['X-CSRF-Token' => $csrf], $jar, $this->app());
+
+        self::assertSame(503, $response->status());
+        self::assertSame('push_not_configured', $this->payload($response)['error']['code']);
+        self::assertSame(0, $this->countRows('push_subscriptions'));
+    }
+
+    public function test_unsubscribe_is_scoped_to_the_owner(): void
+    {
+        $owner = $this->register();
+        $ownerJar = $this->jar($owner);
+        $ownerCsrf = $this->csrf($owner);
+        $ownerId = (string) $this->payload($owner)['user']['id'];
+
+        $other = $this->register(['email' => self::OTHER_EMAIL]);
+        $otherJar = $this->jar($other);
+        $otherCsrf = $this->csrf($other);
+
+        $endpoint = 'https://fcm.googleapis.com/wp/abc';
+
+        $subscribe = $this->post('/api/notifications/subscribe', [
+            'endpoint' => $endpoint,
+            'hour' => 20,
+            'examDate' => '2027-06-19',
+        ], ['X-CSRF-Token' => $ownerCsrf], $ownerJar, $this->appWithPush());
+        self::assertSame(200, $subscribe->status());
+
+        $foreignDelete = $this->post('/api/notifications/unsubscribe', [
+            'endpoint' => $endpoint,
+        ], ['X-CSRF-Token' => $otherCsrf], $otherJar, $this->appWithPush());
+        self::assertSame(200, $foreignDelete->status());
+
+        $row = TestDatabase::database()->fetchOne(
+            'SELECT COUNT(*) AS `total` FROM `push_subscriptions`'
+            . ' WHERE `endpoint_hash` = ? AND `user_id` = ?',
+            [hash('sha256', $endpoint), $ownerId],
+        );
+        self::assertSame(1, (int) ($row['total'] ?? 0));
+
+        $delete = $this->post('/api/notifications/unsubscribe', [
+            'endpoint' => $endpoint,
+        ], ['X-CSRF-Token' => $ownerCsrf], $ownerJar, $this->appWithPush());
+        self::assertSame(200, $delete->status());
+        self::assertSame(0, $this->countRows('push_subscriptions'));
     }
 
     public function test_rejects_unknown_host_and_bad_hour(): void

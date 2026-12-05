@@ -17,6 +17,8 @@ use Kocluk\Api\Mail\DeferredMailer;
 use Kocluk\Api\Mail\Mailer;
 use Kocluk\Api\Mail\PhpMailerMailer;
 use Kocluk\Api\Mail\Templates;
+use Kocluk\Api\Push\PushSubscriptionService;
+use Kocluk\Api\Push\Vapid;
 use Kocluk\Api\Support\ApiException;
 use Kocluk\Api\Support\Clock;
 use Kocluk\Api\Support\Json;
@@ -124,6 +126,9 @@ final class App
         $this->addRoute('GET', '/api/sync/pull', $this->syncPull(...));
         $this->addRoute('GET', '/api/sync/status', $this->syncStatus(...));
         $this->addRoute('GET', '/api/sync/full', $this->syncFull(...));
+        $this->addRoute('GET', '/api/notifications/config', $this->notificationsConfig(...));
+        $this->addRoute('POST', '/api/notifications/subscribe', $this->notificationsSubscribe(...));
+        $this->addRoute('POST', '/api/notifications/unsubscribe', $this->notificationsUnsubscribe(...));
     }
 
     public function handle(Request $request): Response
@@ -522,6 +527,38 @@ final class App
         return Response::json($this->sync()->full($session['userId']));
     }
 
+    private function notificationsConfig(Request $request): Response
+    {
+        $this->currentSession($request);
+
+        return Response::json($this->push()->config());
+    }
+
+    private function notificationsSubscribe(Request $request): Response
+    {
+        $session = $this->currentSession($request);
+        $input = $request->json();
+
+        $this->push()->subscribe(
+            $session['userId'],
+            $input['endpoint'] ?? null,
+            $input['hour'] ?? null,
+            $input['examDate'] ?? null,
+        );
+
+        return Response::json(['ok' => true]);
+    }
+
+    private function notificationsUnsubscribe(Request $request): Response
+    {
+        $session = $this->currentSession($request);
+        $input = $request->json();
+
+        $this->push()->unsubscribe($session['userId'], $input['endpoint'] ?? null);
+
+        return Response::json(['ok' => true]);
+    }
+
     /**
      * Optional non-negative integer query parameter; null when absent.
      */
@@ -618,6 +655,36 @@ final class App
         $limit = is_array($sync) ? ($sync['full_max_bytes'] ?? null) : null;
 
         return is_int($limit) && $limit > 0 ? $limit : SyncService::MAX_FULL_PAYLOAD_BYTES;
+    }
+
+    private function push(): PushSubscriptionService
+    {
+        return new PushSubscriptionService($this->database(), $this->vapid());
+    }
+
+    private function vapid(): ?Vapid
+    {
+        $push = is_array($this->config['push'] ?? null) ? $this->config['push'] : [];
+        $file = $push['private_key_file'] ?? null;
+
+        if (!is_string($file) || $file === '' || !is_file($file)) {
+            return null;
+        }
+
+        $subject = is_string($push['subject'] ?? null) && $push['subject'] !== ''
+            ? $push['subject']
+            : 'https://zirveacademy.com';
+
+        try {
+            $vapid = Vapid::fromFile($file, $subject);
+            $vapid->publicKey(); // anahtarın gerçekten EC P-256 olduğunu doğrula
+
+            return $vapid;
+        } catch (Throwable $error) {
+            error_log('VAPID yapılandırması okunamadı: ' . $error->getMessage());
+
+            return null;
+        }
     }
 
     private function mailer(): DeferredMailer

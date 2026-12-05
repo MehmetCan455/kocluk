@@ -56,6 +56,12 @@ $config = [
         'from_name' => getenv('MAIL_FROM_NAME') ?: 'Zirve Academy',
     ],
     'privacy_version' => getenv('PRIVACY_VERSION') ?: '2026-11-24',
+    // Web Push (günlük geri sayım). Private key public_html dışında olmalı.
+    'push' => [
+        'private_key_file' => getenv('VAPID_PRIVATE_KEY_FILE')
+            ?: '/home/u2964068/kocluk-vapid.pem',
+        'subject' => getenv('VAPID_SUBJECT') ?: 'https://zirveacademy.com',
+    ],
     // Server backups (api/bin/backup.php). Keep the directory outside
     // public_html; the CLI refuses a path inside it. offsite_dir is optional:
     // point it at a mounted/second location, or download the archive weekly.

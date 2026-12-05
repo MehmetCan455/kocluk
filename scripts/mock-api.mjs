@@ -45,7 +45,7 @@ const MAX_BODY_BYTES = 3 * 1024 * 1024;
 const MAX_PUSH_BYTES = 1024 * 1024;
 const MAX_PUSH_CHANGES = 100;
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
-const PRIVACY_VERSION = '2026-11-24';
+const PRIVACY_VERSION = '2026-12-05';
 
 export const DEMO_ACCOUNT = {
   email: 'deneme@kocluk.local',
@@ -1616,13 +1616,15 @@ function createApp(dataFile, quiet) {
       for (const table of SYNCED_TABLES) {
         tables[table] = sortedRows(data, table, user.id);
       }
+      // Mirrors the real API: push subscriptions live inside `tables`.
+      tables.pushSubscriptions = [];
 
       sendJson(
         context.response,
         200,
         {
           exportedAt: nowIso(),
-          formatVersion: 2,
+          formatVersion: 3,
           user: {
             id: user.id,
             email: user.email,

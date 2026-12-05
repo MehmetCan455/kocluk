@@ -49,7 +49,7 @@ final class AuthService
 
     public const DISPLAY_NAME_MAX_LENGTH = 80;
 
-    private const DEFAULT_PRIVACY_VERSION = '2026-11-24';
+    private const DEFAULT_PRIVACY_VERSION = '2026-12-05';
 
     private const USER_COLUMNS = '`id`, `email`, `password_hash`, `display_name`, `email_verified_at`,'
         . ' `privacy_version`, `consented_at`, `created_at`';

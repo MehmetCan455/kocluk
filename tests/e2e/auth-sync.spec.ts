@@ -363,7 +363,7 @@ test('profil ve şifre değişir, çıkış/giriş verisi kalır, export indiril
   const exported = JSON.parse(
     await readFile(filePath as string, 'utf8'),
   ) as ExportPayload;
-  expect(exported.formatVersion).toBe(2);
+  expect(exported.formatVersion).toBe(3);
   expect(exported.user.displayName).toBe('E2E Yeni Ad');
   expect(exported.tables.userBooks).toHaveLength(1);
 

@@ -353,6 +353,12 @@ gece yarısında dolar; dünün bildirimi ertesi güne sarkmaz. iPhone/iPad'de
 bildirim yalnızca **Ana Ekrana Ekle** ile kurulmuş uygulamada ve iOS 16.4+ ile
 çalışır.
 
+Kurulum **bu sırayla** yapılır. Migration **007** çalışmadan yeni API deploy
+edilirse hesap dışa aktarma ve silme uçları `push_subscriptions` tablosunu
+bulamaz ve **500** döner; bu yüzden sıra atlanmaz.
+
+### 1. VAPID anahtarı ve canlı config
+
 Sunucuda bir kez VAPID anahtarı üret; dosya `public_html` **dışında** ve izni
 `600` olmalı:
 
@@ -363,9 +369,11 @@ openssl ecparam -genkey -name prime256v1 -noout \
 chmod 600 /home/u2964068/kocluk-vapid.pem
 ```
 
-Canlı config'e (`/home/u2964068/kocluk-config.php`) `push` bloğunu ekle:
+Canlı config'e (`/home/u2964068/kocluk-config.php`) `push` bloğunu ve
+`privacy_version` değerini ekle/güncelle:
 
 ```php
+'privacy_version' => '2026-12-05',
 'push' => [
     // VAPID private key PEM; public_html dışında, 0600.
     'private_key_file' => '/home/u2964068/kocluk-vapid.pem',
@@ -374,13 +382,44 @@ Canlı config'e (`/home/u2964068/kocluk-config.php`) `push` bloğunu ekle:
 ],
 ```
 
+`privacy_version` **zorunludur**: canlı config'te eski `2026-11-24` kalırsa
+`AuthService` config değerini tercih ettiği için yeni kayıtlar eski sürümü
+yazar. Deploy kapısı: canlı config'te değer **2026-12-05** değilse deploy
+yapılmaz. Config `api/config.example.php` üzerinden üretiliyorsa aynı değer
+`PRIVACY_VERSION=2026-12-05` ortam değişkeniyle de verilebilir.
+
 Public key çalışma anında private key'den türetilir; ayrıca saklanmaz, repoya
 veya `public_html` içine konmaz. Anahtar yoksa/okunamıyorsa bildirim anahtarı
-kapalı kalır ve arayüz "Sunucuda bildirim yapılandırılmadı." gösterir.
+kapalı kalır, arayüz "Sunucuda bildirim yapılandırılmadı." gösterir ve
+`subscribe` `503 push_not_configured` döner.
 
-Deploy sırası: önce migration **007** (`php api/bin/migrate.php`), sonra yeni
-API ve istemci. `push_subscriptions` tablosu yokken abonelik uçları hata verir;
-VAPID anahtarı yokken `subscribe` `503 push_not_configured` döner.
+### 2. Migration 007
+
+`api/migrations/007_push_subscriptions.sql` dosyasını cPanel File Manager ile
+`/home/u2964068/public_html/api/migrations/` altına yükle (yalnızca bu SQL
+dosyası; yeni API rotalarını henüz deploy etme). Sonra cPanel → **Cron Jobs**
+ile bir kez veya Terminal'de:
+
+```bash
+/usr/local/bin/php /home/u2964068/public_html/api/bin/migrate.php
+```
+
+Migration idempotenttir; tekrar çalışması zarar vermez. Logda hata varsa dur ve
+3. adıma geçme. `php` yolu farklıysa `which php` ile bul.
+
+### 3. API ve istemci deploy
+
+1. Repoda `npm run build` ile `dist/` üretilir ve commit edilir.
+2. cPanel → **Git Version Control** → mevcut repo → **Update from Remote** →
+   **Deploy HEAD Commit**.
+3. `.cpanel.yml` `dist/` ve `api/` klasörlerini `public_html` altına kopyalar;
+   gerçek config'e dokunmaz.
+
+Deploy sonrası `https://zirveacademy.com/` açılmalı, `/api/health`
+`{"ok":true,...}` dönmeli, giriş ekranı gelmeli ve kayıt için davet kodu
+istenmeli.
+
+### 4. Saatlik cron
 
 cPanel → **Cron Jobs** → saatlik, her saatin **:05**'inde:
 
@@ -395,7 +434,9 @@ Cron, Türkiye saatine göre seçilen saatte aboneliklere günde en fazla bir ke
 push yollar; `last_sent_on` aynı gün ikinci gönderimi engeller, sınav tarihi
 geçmiş abonelikler atlanır. Log yalnızca toplam sayaçları (`sent`, `gone`,
 `failed`, `skipped`) içerir; endpoint veya kullanıcı bilgisi yazmaz.
-`notifications.log` dosyasını `chmod 600` yap. İlk kurulumda elle deneyebilirsin:
+`notifications.log` dosyasını `chmod 600` yap.
+
+Cron'u ekledikten sonra bir kez elle doğrula:
 
 ```bash
 KOCLUK_CONFIG=/home/u2964068/kocluk-config.php \
@@ -403,6 +444,18 @@ KOCLUK_CONFIG=/home/u2964068/kocluk-config.php \
 ```
 
 Belirli bir saat için `--hour=20` eklenebilir.
+
+### 5. Smoke test
+
+1. Giriş yapmış oturumla `GET https://zirveacademy.com/api/notifications/config`
+   → `{"enabled":true,"publicKey":"...","timezone":"Europe/Istanbul"}`.
+   `enabled:false` ise VAPID yolu veya anahtarı okunamıyor demektir.
+2. Yeni bir kayıt aç ve DB'de doğrula:
+   `SELECT privacy_version FROM users WHERE email = '...';` → **2026-12-05**.
+   Eski sürüm görünüyorsa canlı config'teki değeri düzelt ve deploy'u durdur.
+3. Gerçek bir cihazda bildirimi aç: Android/Chrome veya masaüstünde sekme,
+   iPhone/iPad'de **Ana Ekrana Ekle** ile kurulu uygulama + iOS 16.4+.
+   "Örnek bildirim göster"i ve bir sonraki saatte gerçek push'u doğrula.
 
 ## Yayınlama (cPanel / zirveacademy.com)
 
@@ -431,7 +484,11 @@ Aşağıdakiler tamamlanmadan canlı deploy **yapılmaz**:
 5. Kullanıcı canlı deploy için **açıkça yazılı onay** verdi.
 6. `main` dalına merge edildi; `dist/` güncel; canlı `.cpanel.yml`
    `/home/u2964068/public_html/` gösteriyor (staging yolu **değil**).
-7. Migration çalıştırıldı; `/api/health` 200; loglar temiz.
+7. Canlı config'te `push` bloğu, VAPID anahtar yolu ve `privacy_version`
+   **2026-12-05** var; anahtar `0600` ve `public_html` dışında.
+8. Kurulum sırası uygulandı: migration **007** → API + `dist/` → saatlik
+   `:05` cron + `--dry-run` → smoke test. `/api/health` 200; loglar temiz;
+   yeni kayıtta `users.privacy_version` **2026-12-05**.
 
 Onay yoksa: canlı deploy yok, `main`'e merge yok, cPanel canlı deploy yok.
 `docs/ROLLBACK.md` canlı geri dönüş adımlarını içerir.

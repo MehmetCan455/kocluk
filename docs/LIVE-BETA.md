@@ -103,31 +103,72 @@ return [
 
 Dosya izni: **600** (`-rw-------`). `public_html` içine koyma.
 
-## 4. Deploy (kod hazır olduğunda)
+Mevcut canlı config'i olan kurulumlarda bu iki değer sonradan eklenir:
+`push.private_key_file`, `push.subject` ve **`privacy_version` =
+`2026-12-05`**. `privacy_version` eski `2026-11-24` kalırsa `AuthService`
+config değerini tercih ettiği için yeni kayıtlar eski sürümü yazar. Bu değer
+**2026-12-05** olmadan canlı deploy yapılmaz (deploy kapısı); doğrulaması
+§4'ün son adımındadır.
 
-1. Repoda `npm run build` ile `dist/` üretilir ve commit edilir.
-2. cPanel → **Git Version Control** → mevcut repo → **Update from Remote** →
-   **Deploy HEAD Commit**.
-3. `.cpanel.yml` `dist/` ve `api/` klasörlerini `public_html` altına kopyalar;
-   gerçek config'e dokunmaz.
+## 4. Canlı kurulum sırası (deploy + migration)
 
-Deploy sonrası:
-- `https://zirveacademy.com/` açılmalı.
-- `https://zirveacademy.com/api/health` → `{"ok":true,...}` dönmeli.
-- Giriş ekranı gelmeli; kayıt için davet kodu istenmeli.
+Sıra **atlanmadan** uygulanır. Migration **007** çalışmadan yeni API deploy
+edilirse hesap dışa aktarma ve silme uçları `push_subscriptions` tablosunu
+bulamaz ve **500** döner.
 
-## 5. Migration
+1. **VAPID anahtarı ve canlı config.** Sunucuda bir kez VAPID anahtarı üret;
+   dosya `public_html` dışında ve izni `600` olmalı:
 
-cPanel → **Cron Jobs** ile bir kez:
+   ```bash
+   openssl ecparam -genkey -name prime256v1 -noout \
+     -out /home/u2964068/kocluk-vapid.pem
+   chmod 600 /home/u2964068/kocluk-vapid.pem
+   ```
 
-```
-/usr/local/bin/php /home/u2964068/public_html/api/bin/migrate.php >> /home/u2964068/kocluk-migrate.log 2>&1
-```
+   Canlı config'e `push` bloğunu ve `privacy_version` = **2026-12-05** değerini
+   ekle/güncelle (§3). Deploy kapısı: bu değer eski sürümdeyse deploy yapılmaz.
 
-`php` yolu farklıysa cPanel Terminal'de `which php` ile bul. Migration
-idempotenttir; tekrar çalışması zarar vermez. Logda hata varsa dur.
+2. **Migration 007.** `api/migrations/007_push_subscriptions.sql` dosyasını
+   cPanel File Manager ile `/home/u2964068/public_html/api/migrations/` altına
+   yükle (yalnızca SQL dosyası; yeni API rotalarını henüz deploy etme). Sonra
+   cPanel → **Cron Jobs** ile bir kez:
 
-## 6. Cron'lar
+   ```
+   /usr/local/bin/php /home/u2964068/public_html/api/bin/migrate.php >> /home/u2964068/kocluk-migrate.log 2>&1
+   ```
+
+   `php` yolu farklıysa Terminal'de `which php` ile bul. Logda hata varsa dur ve
+   3. adıma geçme.
+
+3. **API + istemci deploy.** Repoda `npm run build` ile `dist/` üretilir ve
+   commit edilir. cPanel → **Git Version Control** → mevcut repo → **Update
+   from Remote** → **Deploy HEAD Commit**. `.cpanel.yml` `dist/` ve `api/`
+   klasörlerini `public_html` altına kopyalar; gerçek config'e dokunmaz.
+
+   Deploy sonrası:
+   - `https://zirveacademy.com/` açılmalı.
+   - `https://zirveacademy.com/api/health` → `{"ok":true,...}` dönmeli.
+   - Giriş ekranı gelmeli; kayıt için davet kodu istenmeli.
+
+4. **Saatlik cron + `--dry-run`.** cPanel → **Cron Jobs** → saatlik, her saatin
+   **:05**'inde (tam komut README "Günlük bildirim" §4). Cron'u ekledikten
+   sonra bir kez elle:
+
+   ```bash
+   KOCLUK_CONFIG=/home/u2964068/kocluk-config.php \
+     /usr/local/bin/php /home/u2964068/public_html/api/bin/notifications.php --dry-run
+   ```
+
+   Log `public_html` dışında ve `600` olmalı; hata varsa cron'u bırakma.
+
+5. **Smoke test.** Giriş yapmış oturumla
+   `GET /api/notifications/config` → `enabled:true` ve dolu `publicKey`.
+   Yeni bir kayıt aç; DB'de `users.privacy_version` = **2026-12-05** olduğunu
+   doğrula; eski sürüm görünüyorsa config'i düzelt ve deploy'u durdur. Son
+   olarak gerçek bir cihazda (Android/Chrome veya kurulu iPhone + iOS 16.4+)
+   bildirimi aç ve "Örnek bildirim göster"i doğrula.
+
+## 5. Cron'lar
 
 Günlük yedek (03:00):
 
@@ -144,7 +185,7 @@ Günlük bakım (04:00):
 Yedekler `/home/u2964068/kocluk-backups/` altında, `public_html` dışında.
 İlk yedekten sonra haftada bir dosyayı bilgisayarına indir.
 
-## 7. Telefon + bilgisayar testi
+## 6. Telefon + bilgisayar testi
 
 1. Telefondan `https://zirveacademy.com` → **Kayıt ol** → davet kodu.
 2. Onboarding'i tamamla; sayfayı yenile → onboarding tekrar gelmemeli.
@@ -174,13 +215,31 @@ yapılır.
 - **Kapatma:** Anahtar kapatılınca cihaz aboneliği silinir; çıkışta ve hesap
   değişiminde de eski hesabın bildirimi kesilir.
 
-## 8. Geri dönüş
+## 7. Geri dönüş
 
-- Deploy öncesi mevcut `public_html` ve DB yedeğini al.
-- Sorun olursa cPanel Git'te önceki commit'i deploy et; DB'yi yedekten geri yükle.
-- Kullanıcı verisi varsa önce `api/bin/backup.php` ile yedek al.
+Migration **007 additive**'tir: yalnızca `push_subscriptions` tablosunu
+oluşturur, mevcut tabloları değiştirmez. Normal geri dönüşte DB yedeği
+**geri yüklenmez**. Yine de deploy öncesi mevcut `public_html` ve DB yedeğini
+al; bu yedek yalnızca veri bozulması için kullanılır.
 
-## 9. KVKK minimal
+1. Saatlik bildirim cron'unu cPanel → **Cron Jobs**'tan kaldır.
+2. cPanel Git'te önceki commit'i deploy et (eski API + `dist/`). Eski API ve
+   istemci `push_subscriptions` tablosunu kullanmaz.
+3. `push_subscriptions` tablosunu ve VAPID anahtarını yerinde bırak. Tablo
+   kullanılmadan kalabilir; bu bir veri kaybı değildir.
+4. İsteğe bağlı: cihazlarda bildirimi kapat. İstemci geri alındıysa abonelik
+   satırları zaten kullanılmaz.
+
+DB'yi yedekten geri yükleme **yalnızca veri bozulması veya kaybı** varsa
+yapılır. Normal geri dönüşte yedekten dönmek, yedekten sonraki kullanıcı
+verilerini kaybettirir. Restore gerekirse önce güncel bir yedek al:
+
+```
+KOCLUK_CONFIG=/home/u2964068/kocluk-config.php \
+  /usr/local/bin/php /home/u2964068/public_html/api/bin/backup.php
+```
+
+## 8. KVKK minimal
 
 - Gizlilik/aydınlatma sayfası ve kayıt rıza kutusu açık.
 - Davet kodu kapalı; herkes kayıt olamaz.

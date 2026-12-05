@@ -21,7 +21,7 @@ const SECTIONS: ReadonlyArray<{ title: string; body: readonly string[] }> = [
     body: [
       'Hesap verileri: e-posta adresi, görünen ad, şifrenin geri döndürülemez özeti, hesap oluşturma ve son güncelleme zamanı, aydınlatma metni sürümü ve onay zamanı.',
       'Çalışma verileri: dersler, konular, denemeler ve netler, raf kitapları ve okuma aralıkları, haftalık planlar, görevler ve notlar.',
-      'Teknik veriler: oturum kaydı, oturumun son görülme zamanı ve güvenlik için tutulan sınırlı bağlantı bilgileri.',
+      'Teknik veriler: oturum kaydı, oturumun son görülme zamanı, güvenlik için tutulan sınırlı bağlantı bilgileri ve günlük bildirimi açtıysan bildirim abonelik adresi.',
       'Fotoğraflar ve ekler yalnızca bu cihazda kalır; sunucuya yüklenmez ve diğer cihazlara gönderilmez.',
     ],
   },
@@ -35,7 +35,7 @@ const SECTIONS: ReadonlyArray<{ title: string; body: readonly string[] }> = [
   {
     title: 'Saklama süresi',
     body: [
-      'Hesap ve çalışma verilerin hesabın açık olduğu sürece saklanır. Hesabını sildiğinde kullanıcı satırların, oturumların ve sana bağlı doğrulama kayıtların silinir. Sunucu yedeklerindeki kopyalar en fazla 14 gün içinde döner; yasal saklama yükümlülüğü bulunan kayıtlar bu sürenin dışında tutulabilir.',
+      'Hesap ve çalışma verilerin hesabın açık olduğu sürece saklanır. Hesabını sildiğinde kullanıcı satırların, oturumların, push aboneliklerin ve sana bağlı doğrulama kayıtların silinir. Sunucu yedeklerindeki kopyalar en fazla 14 gün içinde döner; yasal saklama yükümlülüğü bulunan kayıtlar bu sürenin dışında tutulabilir.',
       'Fotoğraflar ve ekler hesabını silsen bile bu cihazda kalır; onları cihaz ayarlarından veya uygulama içindeki ilgili ekrandan kendin silersin.',
     ],
   },

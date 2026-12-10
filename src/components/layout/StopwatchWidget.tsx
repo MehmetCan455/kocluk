@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pause, Play, RotateCcw, Timer, X } from 'lucide-react';
+import { Maximize2, Minimize2, Pause, Play, RotateCcw, Timer, X } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
 
 const STORAGE_KEY = 'zirve-standalone-stopwatch-v1';
@@ -54,27 +54,121 @@ function elapsedMs(stored: StoredStopwatch, now: number): number {
   return stored.accumulatedMs + Math.max(0, now - stored.startedAtMs);
 }
 
+/** Big `HH:MM:SS,cc` readout with a `sa/dk/sn` label under each unit. */
+function StopwatchTime({ elapsed, large = false }: { elapsed: number; large?: boolean }) {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const hours = Math.floor(elapsed / 3_600_000);
+  const minutes = Math.floor(elapsed / 60_000) % 60;
+  const seconds = Math.floor(elapsed / 1_000) % 60;
+  const centiseconds = Math.floor(elapsed / 10) % 100;
+
+  const numberClass = cn(
+    'leading-none font-semibold tabular-nums text-fg',
+    large ? 'text-[clamp(2.75rem,13vw,6.5rem)]' : 'text-[2rem]',
+  );
+  const centiClass = cn(
+    'leading-none font-semibold tabular-nums text-muted',
+    large ? 'text-[clamp(2rem,9vw,4.5rem)]' : 'text-xl',
+  );
+  const labelClass = cn(
+    'mt-1 text-center font-medium tracking-wider text-muted uppercase',
+    large ? 'text-sm' : 'text-[10px]',
+  );
+  const colonClass = cn(numberClass, 'w-3 text-center text-muted');
+
+  return (
+    <div>
+      <span className="sr-only">{formatStopwatch(elapsed, true)}</span>
+      <div aria-hidden="true" className="flex items-start justify-center gap-[2px]">
+        <span className="flex flex-col items-center">
+          <span className={numberClass}>{pad(hours)}</span>
+          <span className={labelClass}>sa</span>
+        </span>
+        <span className={colonClass}>:</span>
+        <span className="flex flex-col items-center">
+          <span className={numberClass}>{pad(minutes)}</span>
+          <span className={labelClass}>dk</span>
+        </span>
+        <span className={colonClass}>:</span>
+        <span className="flex flex-col items-center">
+          <span className={numberClass}>{pad(seconds)}</span>
+          <span className={labelClass}>sn</span>
+        </span>
+        <span className="flex flex-col items-center">
+          <span className={centiClass}>,{pad(centiseconds)}</span>
+          <span className={labelClass}>&nbsp;</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function StopwatchControls({
+  running,
+  large = false,
+  onToggle,
+  onReset,
+}: {
+  running: boolean;
+  large?: boolean;
+  onToggle: () => void;
+  onReset: () => void;
+}) {
+  const buttonClass = large ? 'h-16 w-16' : 'h-12 w-12';
+  return (
+    <div
+      className={cn(
+        'flex items-center justify-center',
+        large ? 'mt-10 gap-4' : 'mt-4 gap-3',
+      )}
+    >
+      <button
+        type="button"
+        aria-label={running ? 'Duraklat' : 'Başlat'}
+        onClick={onToggle}
+        className={cn(
+          buttonClass,
+          'grid place-items-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] shadow-lg transition-transform duration-150 hover:scale-105 active:scale-95',
+        )}
+      >
+        {running ? (
+          <Pause className={cn('fill-current', large ? 'h-8 w-8' : 'h-6 w-6')} aria-hidden="true" />
+        ) : (
+          <Play className={cn('fill-current', large ? 'h-8 w-8' : 'h-6 w-6')} aria-hidden="true" />
+        )}
+      </button>
+      <button
+        type="button"
+        aria-label="Sıfırla"
+        onClick={onReset}
+        className={cn(
+          buttonClass,
+          'grid place-items-center rounded-full border border-line bg-raised text-fg transition-transform duration-150 hover:scale-105 active:scale-95',
+        )}
+      >
+        <RotateCcw className={large ? 'h-6 w-6' : 'h-5 w-5'} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 /**
  * Floating at the top-right of every signed-in page. Collapsed, it is a small
  * pill showing only `HH:MM:SS`; open, it becomes a stopwatch card with
- * centiseconds, `sa/dk/sn` labels and round Başlat/Duraklat + Sıfırla buttons.
+ * centiseconds and round Başlat/Duraklat + Sıfırla buttons, plus a
+ * "tam ekran" view (app-drawn overlay, works on iOS too) for studying.
  * It never starts counting on its own — only a stored, still-running session
  * resumes. State lives in localStorage on this device only; nothing is synced.
  */
 export function StopwatchWidget() {
   const [stored, setStored] = useState<StoredStopwatch>(readStoredStopwatch);
   const [open, setOpen] = useState(false);
+  const [theater, setTheater] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const running = stored.startedAtMs !== null;
   const elapsed = elapsedMs(stored, now);
   const text = formatStopwatch(elapsed);
-  const expandedText = formatStopwatch(elapsed, true);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  const hours = Math.floor(elapsed / 3_600_000);
-  const minutes = Math.floor(elapsed / 60_000) % 60;
-  const seconds = Math.floor(elapsed / 1_000) % 60;
-  const centiseconds = Math.floor(elapsed / 10) % 100;
 
   useEffect(() => {
     try {
@@ -91,14 +185,32 @@ export function StopwatchWidget() {
     }
     const refresh = () => setNow(Date.now());
     refresh();
-    // Open card shows centiseconds, so it refreshes faster than the pill.
-    const interval = window.setInterval(refresh, open ? 50 : 250);
+    // Open views show centiseconds, so they refresh faster than the pill.
+    const interval = window.setInterval(refresh, open || theater ? 50 : 250);
     document.addEventListener('visibilitychange', refresh);
     return () => {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [running, open]);
+  }, [running, open, theater]);
+
+  useEffect(() => {
+    if (!theater) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setTheater(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [theater]);
 
   function handleStart() {
     if (running) {
@@ -126,9 +238,31 @@ export function StopwatchWidget() {
     setStored(EMPTY_STOPWATCH);
   }
 
+  const handleToggle = running ? handlePause : handleStart;
+
   return (
     <div className="fixed top-[calc(4.5rem+env(safe-area-inset-top))] right-4 z-40 lg:top-4">
-      {open ? (
+      {theater ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Kronometre tam ekran"
+          className="stopwatch-pop fixed inset-0 z-50 flex flex-col items-center justify-center bg-canvas px-6"
+        >
+          <button
+            type="button"
+            aria-label="Tam ekrandan çık"
+            onClick={() => setTheater(false)}
+            className="absolute top-[calc(1rem+env(safe-area-inset-top))] right-4 grid min-h-11 min-w-11 place-items-center rounded-full border border-line bg-surface text-fg shadow-xl transition-transform duration-150 hover:scale-105 active:scale-95"
+          >
+            <Minimize2 className="h-5 w-5" aria-hidden="true" />
+          </button>
+
+          <StopwatchTime elapsed={elapsed} large />
+          <StopwatchControls large running={running} onToggle={handleToggle} onReset={handleReset} />
+          <p className="mt-6 text-sm text-muted">Çıkmak için sağ üstteki düğmeyi kullan.</p>
+        </div>
+      ) : open ? (
         <div
           role="group"
           aria-label="Kronometre denetimleri"
@@ -136,65 +270,28 @@ export function StopwatchWidget() {
         >
           <div className="flex items-start justify-between">
             <Timer className="mt-2 h-5 w-5 text-muted" aria-hidden="true" />
-            <button
-              type="button"
-              aria-label="Kronometreyi kapat"
-              onClick={() => setOpen(false)}
-              className="-mt-3 -mr-3 grid min-h-11 min-w-11 place-items-center rounded-xl text-muted transition-colors hover:bg-raised hover:text-fg"
-            >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
+            <div className="-mt-3 -mr-3 flex">
+              <button
+                type="button"
+                aria-label="Tam ekran aç"
+                onClick={() => setTheater(true)}
+                className="grid min-h-11 min-w-11 place-items-center rounded-xl text-muted transition-colors hover:bg-raised hover:text-fg"
+              >
+                <Maximize2 className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Kronometreyi kapat"
+                onClick={() => setOpen(false)}
+                className="grid min-h-11 min-w-11 place-items-center rounded-xl text-muted transition-colors hover:bg-raised hover:text-fg"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
-          <p className="mt-1 text-center">
-            <span className="sr-only">{expandedText}</span>
-            <span
-              aria-hidden="true"
-              className="flex items-baseline justify-center gap-[2px] text-[2rem] leading-none font-semibold tabular-nums text-fg"
-            >
-              <span className="w-9 text-center">{pad(hours)}</span>
-              <span className="w-3 text-center text-muted">:</span>
-              <span className="w-9 text-center">{pad(minutes)}</span>
-              <span className="w-3 text-center text-muted">:</span>
-              <span className="w-9 text-center">{pad(seconds)}</span>
-              <span className="text-xl text-muted">,{pad(centiseconds)}</span>
-            </span>
-          </p>
-
-          <div
-            aria-hidden="true"
-            className="mt-1 flex justify-center gap-[2px] text-[10px] font-medium tracking-wider text-muted uppercase"
-          >
-            <span className="w-9 text-center">sa</span>
-            <span className="w-3" />
-            <span className="w-9 text-center">dk</span>
-            <span className="w-3" />
-            <span className="w-9 text-center">sn</span>
-            <span className="w-9" />
-          </div>
-
-          <div className="mt-4 flex items-center justify-center gap-3">
-            <button
-              type="button"
-              aria-label={running ? 'Duraklat' : 'Başlat'}
-              onClick={running ? handlePause : handleStart}
-              className="grid h-12 w-12 place-items-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] shadow-lg transition-transform duration-150 hover:scale-105 active:scale-95"
-            >
-              {running ? (
-                <Pause className="h-6 w-6 fill-current" aria-hidden="true" />
-              ) : (
-                <Play className="h-6 w-6 fill-current" aria-hidden="true" />
-              )}
-            </button>
-            <button
-              type="button"
-              aria-label="Sıfırla"
-              onClick={handleReset}
-              className="grid h-12 w-12 place-items-center rounded-full border border-line bg-raised text-fg transition-transform duration-150 hover:scale-105 active:scale-95"
-            >
-              <RotateCcw className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
+          <StopwatchTime elapsed={elapsed} />
+          <StopwatchControls running={running} onToggle={handleToggle} onReset={handleReset} />
         </div>
       ) : (
         <button

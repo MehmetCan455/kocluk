@@ -21,6 +21,10 @@ görmek/tutmak; deneme süresini saymak ya da Pomodoro değildir (kapsam dışı
   etiketleri, yuvarlak **Başlat / Duraklat** ve **Sıfırla** düğmeleri,
   sağ üstte kapatma (X). Açılışta kısa bir belirme animasyonu var
   (`stopwatch-pop`, `prefers-reduced-motion` küresel kurala uyar).
+- Büyük karttaki büyütme düğmesi **tam ekran görünümü** açar: uygulama
+  çizimi bir kaplama (tarayıcı fullscreen API'si değil; iPhone'da da çalışır),
+  dev saliseli süre + büyük düğmeler; sağ üstteki düğme veya Esc kapatır,
+  gövde kaydırma bu sırada kilitlenir.
 - Kronometre çalışıyorsa panel kapalıyken bile düğmede canlı süre ve çalışan
   göstergesi görünür; paneli kapatmak sayacı durdurmaz.
 - Kullanıcı sayacı çalışır bırakıp çıkarsa, geri döndüğünde düğme kaldığı
@@ -76,7 +80,8 @@ görmek/tutmak; deneme süresini saymak ya da Pomodoro değildir (kapsam dışı
 duraklat dondurur; devam ettirir; sıfırla 0'a döner; kayıtlı çalışan durum
 (30 sn birikmiş + 90 sn önce başlamış) açılışta `00:02:00` gösterir;
 bozuk kayıt `00:00:00` açılır; salise + `sa/dk/sn` etiketleri kartta görünür;
-paneli kapatmak sayacı durdurmaz; konum üst-sınıflarıyla sabitlenir.
+paneli kapatmak sayacı durdurmaz; konum üst-sınıflarıyla sabitlenir;
+tam ekran açılır/süre orada akar, düğme ve Esc ile çıkılır.
 
 Sonra: hedefli Vitest → `npm run typecheck` → `npm run test:run` →
 `npm run build` (dist bu adımda commit edilmez; yayın adımı ayrıca onaylanır).

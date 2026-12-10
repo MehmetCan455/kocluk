@@ -118,6 +118,33 @@ test('büyük panelde saliseyi ve sa/dk/sn etiketlerini gösterir', () => {
   expect(screen.getByText('sn')).toBeInTheDocument();
 });
 
+test('tam ekran açılır, süre orada akar ve çıkınca karta dönülür', () => {
+  renderWidget();
+
+  fireEvent.click(screen.getByRole('button', { name: /Kronometreyi aç/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Tam ekran aç' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Başlat' }));
+  advance(5_500);
+
+  expect(screen.getByText('00:00:05,50')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Tam ekrandan çık' }));
+  expect(screen.getByRole('button', { name: 'Duraklat' })).toBeInTheDocument();
+  expect(screen.getByText('00:00:05,50')).toBeInTheDocument();
+});
+
+test('tam ekrandan Escape ile çıkılır', () => {
+  renderWidget();
+
+  fireEvent.click(screen.getByRole('button', { name: /Kronometreyi aç/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Tam ekran aç' }));
+  expect(screen.getByRole('button', { name: 'Tam ekrandan çık' })).toBeInTheDocument();
+
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(screen.queryByRole('button', { name: 'Tam ekrandan çık' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Başlat' })).toBeInTheDocument();
+});
+
 test('paneli kapatmak sayacı durdurmaz', () => {
   renderWidget();
 

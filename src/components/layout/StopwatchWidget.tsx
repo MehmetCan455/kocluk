@@ -72,7 +72,7 @@ function StopwatchTime({ elapsed, large = false }: { elapsed: number; large?: bo
   // same baseline instead of floating up like a superscript.
   const centiClass = cn(
     'leading-none font-semibold tabular-nums text-muted',
-    large ? 'text-[clamp(2.75rem,12vw,8.5rem)]' : 'text-xl',
+    large ? 'text-[clamp(2.75rem,12vw,8.5rem)]' : 'text-[2rem]',
   );
   const labelClass = cn(
     'mt-1 text-center font-medium tracking-wider text-muted uppercase',

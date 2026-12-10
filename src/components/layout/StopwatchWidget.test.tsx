@@ -164,6 +164,15 @@ test('tam ekranda salise ana sayılarla aynı boyutta ve sabit genişliktedir', 
   expect(secondDigits[0]?.className).toContain('w-[1ch]');
 });
 
+test('küçük kartta salise ana sayılarla aynı boyuttadır', () => {
+  renderWidget();
+
+  fireEvent.click(screen.getByRole('button', { name: /Kronometreyi aç/ }));
+
+  const commaRow = screen.getByText(',').parentElement;
+  expect(commaRow?.className).toContain('text-[2rem]');
+});
+
 test('paneli kapatmak sayacı durdurmaz', () => {
   renderWidget();
 

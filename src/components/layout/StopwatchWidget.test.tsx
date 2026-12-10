@@ -39,7 +39,6 @@ test('açılışta başlamaz: düğme 00:00:00 gösterir ve süre ilerlemez', as
   renderWidget();
 
   const toggle = screen.getByRole('button', { name: /Kronometreyi aç/ });
-  expect(toggle.className).toContain('font-mono');
   expect(toggle).toHaveTextContent('00:00:00');
   expect(screen.queryByRole('button', { name: 'Başlat' })).not.toBeInTheDocument();
 
@@ -154,14 +153,15 @@ test('tam ekranda salise ana sayılarla aynı boyutta ve sabit genişliktedir', 
   fireEvent.click(screen.getByRole('button', { name: 'Başlat' }));
   advance(5_500);
 
-  const centiseconds = screen.getByText(',50');
-  expect(centiseconds.className).toContain('text-[clamp(2.75rem,14.5vw,10rem)]');
-  expect(centiseconds.className).toContain('w-[3ch]');
-  expect(centiseconds.className).toContain('font-mono');
+  // Virgül kendi sabit genişlikli kutusunda: rakamlar değişse de kaymaz.
+  const comma = screen.getByText(',');
+  expect(comma.className).toContain('w-[1ch]');
+  expect(comma.parentElement?.className).toContain('text-[clamp(2.75rem,12vw,8.5rem)]');
+  expect(comma.parentElement?.className).not.toContain('font-mono');
 
-  const seconds = screen.getByText('05');
-  expect(seconds.className).toContain('w-[2ch]');
-  expect(seconds.className).toContain('font-mono');
+  const secondDigits = screen.getAllByText('0');
+  expect(secondDigits.length).toBeGreaterThan(0);
+  expect(secondDigits[0]?.className).toContain('w-[1ch]');
 });
 
 test('paneli kapatmak sayacı durdurmaz', () => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Maximize2, Minimize2, Pause, Play, RotateCcw, Timer, X } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
 
@@ -62,45 +62,59 @@ function StopwatchTime({ elapsed, large = false }: { elapsed: number; large?: bo
   const seconds = Math.floor(elapsed / 1_000) % 60;
   const centiseconds = Math.floor(elapsed / 10) % 100;
 
-  // Monospace digits: every glyph has the same advance, so changing digits
-  // never shifts the comma or neighbors (a proportional font + centered
-  // fixed-width boxes still jittered, e.g. ",11" → ",77").
+  // Every digit gets its own fixed 1ch box (and the comma its own), so the
+  // row width never changes when digits change — no jitter in any font.
   const numberClass = cn(
-    'leading-none font-mono font-semibold tabular-nums text-fg',
-    large ? 'text-[clamp(2.75rem,14.5vw,10rem)]' : 'text-[2rem]',
+    'leading-none font-semibold tabular-nums text-fg',
+    large ? 'text-[clamp(2.75rem,12vw,8.5rem)]' : 'text-[2rem]',
   );
   // Centiseconds share the main size (muted color only) so they sit on the
   // same baseline instead of floating up like a superscript.
   const centiClass = cn(
-    'leading-none font-mono font-semibold tabular-nums text-muted',
-    large ? 'text-[clamp(2.75rem,14.5vw,10rem)]' : 'text-xl',
+    'leading-none font-semibold tabular-nums text-muted',
+    large ? 'text-[clamp(2.75rem,12vw,8.5rem)]' : 'text-xl',
   );
   const labelClass = cn(
     'mt-1 text-center font-medium tracking-wider text-muted uppercase',
     large ? 'text-sm' : 'text-[10px]',
   );
   const colonClass = cn(numberClass, 'w-[1ch] text-center text-muted');
+  const units = [
+    { value: pad(hours), label: 'sa' },
+    { value: pad(minutes), label: 'dk' },
+    { value: pad(seconds), label: 'sn' },
+  ];
 
   return (
     <div>
       <span className="sr-only">{formatStopwatch(elapsed, true)}</span>
       <div aria-hidden="true" className="flex items-start justify-center gap-[2px]">
+        {units.map((unit, unitIndex) => (
+          <Fragment key={unit.label}>
+            {unitIndex > 0 ? <span className={colonClass}>:</span> : null}
+            <span className="flex flex-col items-center">
+              <span className={cn(numberClass, 'flex')}>
+                {unit.value.split('').map((digit, digitIndex) => (
+                  <span key={digitIndex} className="w-[1ch] text-center">
+                    {digit}
+                  </span>
+                ))}
+              </span>
+              <span className={labelClass}>{unit.label}</span>
+            </span>
+          </Fragment>
+        ))}
         <span className="flex flex-col items-center">
-          <span className={cn(numberClass, 'w-[2ch] text-center')}>{pad(hours)}</span>
-          <span className={labelClass}>sa</span>
-        </span>
-        <span className={colonClass}>:</span>
-        <span className="flex flex-col items-center">
-          <span className={cn(numberClass, 'w-[2ch] text-center')}>{pad(minutes)}</span>
-          <span className={labelClass}>dk</span>
-        </span>
-        <span className={colonClass}>:</span>
-        <span className="flex flex-col items-center">
-          <span className={cn(numberClass, 'w-[2ch] text-center')}>{pad(seconds)}</span>
-          <span className={labelClass}>sn</span>
-        </span>
-        <span className="flex flex-col items-center">
-          <span className={cn(centiClass, 'w-[3ch] text-center')}>,{pad(centiseconds)}</span>
+          <span className={cn(centiClass, 'flex')}>
+            <span className="w-[1ch] text-center">,</span>
+            {pad(centiseconds)
+              .split('')
+              .map((digit, digitIndex) => (
+                <span key={digitIndex} className="w-[1ch] text-center">
+                  {digit}
+                </span>
+              ))}
+          </span>
           <span className={labelClass}>&nbsp;</span>
         </span>
       </div>
@@ -271,7 +285,7 @@ export function StopwatchWidget() {
         <div
           role="group"
           aria-label="Kronometre denetimleri"
-          className="stopwatch-pop w-[14rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-line bg-surface p-4 shadow-2xl"
+          className="stopwatch-pop w-[18rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-line bg-surface p-4 shadow-2xl"
         >
           <div className="flex items-start justify-between">
             <Timer className="mt-2 h-5 w-5 text-muted" aria-hidden="true" />
@@ -304,7 +318,7 @@ export function StopwatchWidget() {
           aria-expanded={false}
           aria-label={`Kronometreyi aç, geçen süre ${text}`}
           onClick={() => setOpen(true)}
-          className="stopwatch-pop inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 font-mono text-sm font-semibold tabular-nums text-fg shadow-xl transition-transform duration-150 hover:scale-105 active:scale-95"
+          className="stopwatch-pop inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-semibold tabular-nums text-fg shadow-xl transition-transform duration-150 hover:scale-105 active:scale-95"
         >
           <Timer className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
           <span aria-hidden="true">{text}</span>

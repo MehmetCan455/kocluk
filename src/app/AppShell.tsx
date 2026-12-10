@@ -3,6 +3,7 @@ import { Download, X } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { BottomNav } from '@/components/layout/BottomNav';
 import { Sidebar } from '@/components/layout/Sidebar';
+import { StopwatchWidget } from '@/components/layout/StopwatchWidget';
 import { TopBar } from '@/components/layout/TopBar';
 import { cn } from '@/components/ui/cn';
 import { SearchModal } from '@/features/search/SearchModal';
@@ -122,6 +123,7 @@ export function AppShell({ children }: AppShellProps) {
       ) : null}
 
       <PwaUpdateToast />
+      <StopwatchWidget />
       <SearchModal open={searchOpen} onClose={closeSearch} />
     </div>
   );

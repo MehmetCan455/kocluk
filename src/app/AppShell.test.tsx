@@ -75,3 +75,10 @@ test('bilinmeyen rota için bulunamadı sayfası gösterir', async () => {
   renderApp('/bilinmeyen');
   expect(await screen.findByRole('heading', { level: 1, name: 'Sayfa bulunamadı' })).toBeInTheDocument();
 });
+
+test('giriş alanında kronometre düğmesini gösterir', async () => {
+  renderApp('/');
+  expect(
+    await screen.findByRole('button', { name: /Kronometreyi aç/ }),
+  ).toBeInTheDocument();
+});

@@ -1,6 +1,6 @@
 # Zirve Akademi — Proje Durumu, Kurallar ve Oturum Hafızası
 
-> **Son güncelleme:** 2026-12-05
+> **Son güncelleme:** 2026-12-10
 > **Amaç:** Yeni bir oturum/agent, projeyi sıfırdan öğrenmeden kaldığı yerden devam edebilsin.
 > **Öncelik:** Bu dosya ile `README.md` veya `docs/*` çelişirse **bu dosyadaki güncel durum esas alınır**.
 > **Sır kuralı:** DB/e-posta şifresi, davet kodu, oturum tokenı bu dosyaya yazılmaz.
@@ -411,6 +411,13 @@ Migration yalnızca gerektiğinde bir kez:
 ---
 
 ## 13. Oturum kayıtları
+
+### 2026-12-10 — Yüzen kronometre (`feat/kronometre`)
+
+- Ne yapıldı: Giriş alanında sağ altta butonla açılan kronometre eklendi. Kapalıyken küçük düğmede `HH:MM:SS` süresi görünür; dokununca Başlat/Duraklat ve Sıfırla paneli açılır. Sayaç siteye girince kendiliğinden başlamaz; çalışırken sayfa değişse, yenilense veya uygulama kapanıp açılsa bile kaldığı yerden devam eder. Durum yalnızca bu cihazda `localStorage`'da (`zirve-standalone-stopwatch-v1`) saklanır; Dexie şeması, API ve senkron değişmedi.
+- Değişen dosyalar / commit: `src/components/layout/StopwatchWidget.tsx`, `src/components/layout/StopwatchWidget.test.tsx`, `src/app/AppShell.tsx`, `src/app/AppShell.test.tsx`, `docs/superpowers/specs/2026-12-10-kronometre-design.md`, `docs/superpowers/plans/2026-12-10-kronometre.md`.
+- Test sonucu: Hedefli Vitest **13/13** ✅; `npm run typecheck` ✅; `npm run build` ✅ (bilinen 500 kB chunk uyarısı + `src/lib/zip.ts` `INEFFECTIVE_DYNAMIC_IMPORT` uyarısı); `dist/` build sonrası geri alındı, commit edilmedi. Tam Vitest **985/986** — kalan 1 hata bu işten bağımsız: `NotificationSettings.test.tsx` sabit `"196 gün kaldı"` bekliyor, bugün gerçek değer 191; `main`'de de aynı şekilde kırılıyor (tarihe duyarlı test, ayrı düzeltme gerekir).
+- Açık kalan: Merge + `dist` commit'i + canlı deploy kullanıcı onayında (istemci-only; migration/API adımı yok).
 
 ### 2026-12-05 — Günlük YKS bildirimi + ayar sekmeleri (`feat/gunluk-bildirim`)
 

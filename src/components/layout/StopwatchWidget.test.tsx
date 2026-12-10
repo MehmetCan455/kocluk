@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+﻿import { act, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { formatStopwatch, StopwatchWidget } from './StopwatchWidget';
 
@@ -21,8 +22,21 @@ function advance(ms: number) {
   });
 }
 
+function renderWidget(path = '/') {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <StopwatchWidget />
+    </MemoryRouter>,
+  );
+}
+
+function widgetRootClass(): string {
+  const pill = screen.getByRole('button', { name: /Kronometreyi aç/ });
+  return pill.parentElement?.className ?? '';
+}
+
 test('açılışta başlamaz: düğme 00:00:00 gösterir ve süre ilerlemez', async () => {
-  render(<StopwatchWidget />);
+  renderWidget();
 
   const toggle = screen.getByRole('button', { name: /Kronometreyi aç/ });
   expect(toggle).toHaveTextContent('00:00:00');
@@ -33,7 +47,7 @@ test('açılışta başlamaz: düğme 00:00:00 gösterir ve süre ilerlemez', as
 });
 
 test('başlatır, duraklatır, devam ettirir ve sıfırlar', () => {
-  render(<StopwatchWidget />);
+  renderWidget();
 
   fireEvent.click(screen.getByRole('button', { name: /Kronometreyi aç/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Başlat' }));
@@ -68,7 +82,7 @@ test('kayıtlı çalışan durum açılışta kaldığı yerden gösterir', asyn
     }),
   );
 
-  render(<StopwatchWidget />);
+  renderWidget();
   expect(screen.getByText('00:02:00')).toBeInTheDocument();
 
   advance(5_000);
@@ -78,11 +92,27 @@ test('kayıtlı çalışan durum açılışta kaldığı yerden gösterir', asyn
 test('bozuk kayıt 00:00:00 durmuş hâlde açılır', async () => {
   window.localStorage.setItem(STORAGE_KEY, 'bozuk');
 
-  render(<StopwatchWidget />);
+  renderWidget();
   expect(screen.getByText('00:00:00')).toBeInTheDocument();
 
   advance(5_000);
   expect(screen.getByText('00:00:00')).toBeInTheDocument();
+});
+
+test('diğer sayfalarda alt menünün üstünde, safe-area payıyla durur', () => {
+  renderWidget('/program');
+
+  const rootClass = widgetRootClass();
+  expect(rootClass).toContain('bottom-[calc(5rem+env(safe-area-inset-bottom))]');
+  expect(rootClass).not.toContain('10.5rem');
+});
+
+test('/yanlislar listesinde fotoğraf ekleme düğmesinin üstünde durur', () => {
+  renderWidget('/yanlislar');
+
+  expect(widgetRootClass()).toContain(
+    'bottom-[calc(10.5rem+env(safe-area-inset-bottom))]',
+  );
 });
 
 describe('formatStopwatch', () => {

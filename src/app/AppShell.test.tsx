@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CURRICULUM } from '@/data/curriculum';
 import { seedOnboarded } from '@/test/fixtures';
@@ -81,4 +81,22 @@ test('giriş alanında kronometre düğmesini gösterir', async () => {
   expect(
     await screen.findByRole('button', { name: /Kronometreyi aç/ }),
   ).toBeInTheDocument();
+});
+
+// Son test: beforeinstallprompt modül durumu sonraki testlere sızar.
+test('kurulum istemi kronometre düğmesinin üstünde boyanır', async () => {
+  renderApp('/');
+  const pill = await screen.findByRole('button', { name: /Kronometreyi aç/ });
+
+  act(() => {
+    window.dispatchEvent(new Event('beforeinstallprompt'));
+  });
+
+  const close = await screen.findByRole('button', {
+    name: 'Kurulum istemini kapat',
+  });
+  // Aynı z katmanında DOM'da sonra gelen üstte boyanır: istem, pill'i izlemeli.
+  expect(
+    pill.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
 });

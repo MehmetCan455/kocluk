@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Pause, Play, RotateCcw, Timer } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
 
@@ -56,6 +57,10 @@ function elapsedMs(stored: StoredStopwatch, now: number): number {
  * on this device only; nothing is synced.
  */
 export function StopwatchWidget() {
+  const { pathname } = useLocation();
+  // /yanlislar listesinde sağ altta fotoğraf ekleme düğmesi var; pill onun
+  // üstüne taşınıp ikisi de görünür ve dokunulabilir kalır.
+  const isPhotosList = pathname.replace(/\/+$/, '') === '/yanlislar';
   const [stored, setStored] = useState<StoredStopwatch>(readStoredStopwatch);
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -113,7 +118,15 @@ export function StopwatchWidget() {
   }
 
   return (
-    <div className="fixed right-4 bottom-20 z-40 flex flex-col items-end gap-2 lg:bottom-4">
+    <div
+      className={cn(
+        'fixed right-4 z-40 flex flex-col items-end gap-2',
+        isPhotosList
+          ? 'bottom-[calc(10.5rem+env(safe-area-inset-bottom))]'
+          : 'bottom-[calc(5rem+env(safe-area-inset-bottom))]',
+        'lg:bottom-4',
+      )}
+    >
       {open ? (
         <div
           role="group"

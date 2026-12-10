@@ -92,6 +92,10 @@ export function AppShell({ children }: AppShellProps) {
 
       {isDesktop ? null : <BottomNav />}
 
+      {/* Rendered before the install prompt so the prompt (same z layer,
+          later in the DOM) paints above the stopwatch pill when both show. */}
+      <StopwatchWidget />
+
       {/* Only shown when Chromium says the app is actually installable. */}
       {canInstall && !installDismissed ? (
         <aside
@@ -123,7 +127,6 @@ export function AppShell({ children }: AppShellProps) {
       ) : null}
 
       <PwaUpdateToast />
-      <StopwatchWidget />
       <SearchModal open={searchOpen} onClose={closeSearch} />
     </div>
   );

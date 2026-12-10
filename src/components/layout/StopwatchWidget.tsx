@@ -62,14 +62,17 @@ function StopwatchTime({ elapsed, large = false }: { elapsed: number; large?: bo
   const seconds = Math.floor(elapsed / 1_000) % 60;
   const centiseconds = Math.floor(elapsed / 10) % 100;
 
+  // Monospace digits: every glyph has the same advance, so changing digits
+  // never shifts the comma or neighbors (a proportional font + centered
+  // fixed-width boxes still jittered, e.g. ",11" → ",77").
   const numberClass = cn(
-    'leading-none font-semibold tabular-nums text-fg',
+    'leading-none font-mono font-semibold tabular-nums text-fg',
     large ? 'text-[clamp(2.75rem,14.5vw,10rem)]' : 'text-[2rem]',
   );
   // Centiseconds share the main size (muted color only) so they sit on the
   // same baseline instead of floating up like a superscript.
   const centiClass = cn(
-    'leading-none font-semibold tabular-nums text-muted',
+    'leading-none font-mono font-semibold tabular-nums text-muted',
     large ? 'text-[clamp(2.75rem,14.5vw,10rem)]' : 'text-xl',
   );
   const labelClass = cn(
@@ -301,7 +304,7 @@ export function StopwatchWidget() {
           aria-expanded={false}
           aria-label={`Kronometreyi aç, geçen süre ${text}`}
           onClick={() => setOpen(true)}
-          className="stopwatch-pop inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-semibold tabular-nums text-fg shadow-xl transition-transform duration-150 hover:scale-105 active:scale-95"
+          className="stopwatch-pop inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 font-mono text-sm font-semibold tabular-nums text-fg shadow-xl transition-transform duration-150 hover:scale-105 active:scale-95"
         >
           <Timer className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
           <span aria-hidden="true">{text}</span>

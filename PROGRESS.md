@@ -29,7 +29,8 @@
 | Yedek dizini | `/home/u2964068/kocluk-backups/` |
 | SMTP | `mail.kurumsaleposta.com`, port `465`, SSL |
 | Gönderen | `no-reply@zirveacademy.com` |
-| API health | **200** — `{"ok":true,...,"environment":"production"}` |
+| API health | **200** — `{"ok":true,...,"environment":"production"}` (2026-12-07'de askı sonrası doğrulandı) |
+| Alan adı | **Aktif** — 2026-12-07'de kayıt e-postası doğrulandı, `clientHold` kalktı; apex A `94.73.151.170` |
 | Migration | 006 uygulandı |
 | Son canlı commit | `5a216d5` |
 | Son canlı build | `index-DMjoZMEI.js` |
@@ -343,6 +344,7 @@ Migration yalnızca gerektiğinde bir kez:
 
 | Tarih | Konu | Durum / commit |
 |---|---|---|
+| 2026-12-07 | Alan adı `clientHold` (kayıt firması) | Canlı site/DNS `NXDOMAIN`; kod kaynaklı değil, Natro/NICS destek talebi bekliyor |
 | 2026-12-05 | Günlük YKS bildirimi + ayar sekmeleri | Web Push (`007`), altı sekmeli Ayarlar, KVKK `2026-12-05` — `feat/gunluk-bildirim`; canlı deploy bekliyor |
 | 2026-11-29 | Yerel veri kurtarma: pull-side ders/konu rekey + yerel veri temizleme paneli | Ortak `applyCanonicalWithRekey`/`rekeyReferences`, Ayarlar → Sorun giderme → Yerel veriyi temizle — `main`’e merge edildi (`c92842e`), CI yeşil; canlı deploy bekliyor |
 | 2026-11-28 | Plan önizleme + test PDF + dokunmatik düzenleme | `chunkSizes`/006, jsPDF/Roboto, dokun-düzenle — `feat/preview-pdf-touch` (canlıda, `5a216d5`) |
@@ -374,11 +376,13 @@ Migration yalnızca gerektiğinde bir kez:
 13. **006 deploy sırası:** `006_page_chain_chunk_sizes.sql` → API → istemci. Migration önce çalışmazsa yeni istemcinin `chunkSizes` push’u sunucuda bilinmeyen alan olur.
 14. **Mevcut bozuk cihazlar kendiliğinden onarılmaz:** pull-side rekey yalnızca bundan sonraki çakışmaları engeller; eski ders id’leri zaten silindiği için eşleme kalmamıştır. Bu cihazlarda yeni sürüm deploy edildikten sonra **Ayarlar → Sorun giderme → Yerel veriyi temizle** kullanılır (yedek alıp onay kutusunu işaretleyerek). Düğme yalnızca cihazdaki kopyayı siler; sunucudaki hesap verisi korunur.
 15. **007 / bildirim deploy sırası:** önce VAPID anahtarı (`0600`, `public_html` dışı) + config `push` bloğu, sonra migration **007**, sonra API + `api/bin/notifications.php`, en son istemci. Tablo yokken abonelik uçları hata verir; VAPID yokken `subscribe` `503 push_not_configured` döner ve arayüzde anahtar kapalı kalır. Saatlik cron `:05`; log yalnızca toplam sayaç içerir.
+16. **Alan adı askısı (`clientHold`):** Kayıt firması alan adını askıya alırsa (ör. ICANN registrant e-posta doğrulaması yapılmadıysa veya ödeme sorunu) DNS tüm dünyada `NXDOMAIN` döner; uygulama "çevrimdışı" görünür, senkron durur. Teşhis: `nslookup zirveacademy.com 8.8.8.8` → NXDOMAIN; `https://rdap.verisign.com/com/v1/domain/zirveacademy.com` → status `client hold`. Çözüm kodda değildir: kayıt firması paneli/e-postası (doğrulama maili) ve Natro destek. Askı kalkınca DNS 1–4 saatte yayılır; yerel veri kaybı olmaz, kuyruk kendiliğinden gönderilir. 2026-12-07 örneğinde doğrulama sonrası sicil dakikalar içinde `active` oldu; asıl gecikme resolver'ların negatif `NXDOMAIN` önbelleğiydi (15–60 dk). DoH (`https://dns.google/resolve?name=<domain>&type=A`) ile teyit edilebilir.
 
 ---
 
 ## 11. Açık işler
 
+- [x] **Alan adı askısı kaldırıldı:** kayıt e-postası doğrulandı (2026-12-07); RDAP `active`, health 200. Not: bazı resolver negatif önbellekleri 15–60 dk daha `NXDOMAIN` döndürebilir.
 - [ ] **Günlük yedek + bakım cron'larının kurulduğunu teyit et** (03:00 / 04:00).
 - [ ] Migration cron'u hâlâ duruyorsa **sil**.
 - [ ] `www` → non-www ve `http` → `https` kalıcı yönlendirmesini cPanel'de aç; HSTS'i doğrula.
@@ -417,7 +421,14 @@ Migration yalnızca gerektiğinde bir kez:
 - Ne yapıldı: Giriş alanında sağ üstte butonla açılan kronometre eklendi. Kapalıyken küçük düğmede yalnızca `HH:MM:SS` görünür; dokununca saliseli (`HH:MM:SS,cc`) büyük kart açılır: `sa/dk/sn` etiketleri, yuvarlak Başlat/Duraklat + Sıfırla düğmeleri, X kapatma ve açılış animasyonu (kullanıcı incelemesi sonrası sağ-alt konumdan sağ-üste taşındı). Büyük karttaki büyütme düğmesi dev süreli tam ekran görünümü açar (düğme/Esc kapatır). Sayaç siteye girince kendiliğinden başlamaz; çalışırken sayfa değişse, yenilense veya uygulama kapanıp açılsa bile kaldığı yerden devam eder. Durum yalnızca bu cihazda `localStorage`'da (`zirve-standalone-stopwatch-v1`) saklanır; Dexie şeması, API ve senkron değişmedi.
 - Değişen dosyalar / commit: `src/components/layout/StopwatchWidget.tsx`, `src/components/layout/StopwatchWidget.test.tsx`, `src/app/AppShell.tsx`, `src/app/AppShell.test.tsx`, `src/styles/index.css`, `docs/superpowers/specs/2026-12-10-kronometre-design.md`, `docs/superpowers/plans/2026-12-10-kronometre.md`.
 - Test sonucu: Hedefli Vitest **20/20** ✅; `npm run typecheck` ✅; `npm run build` ✅ (bilinen 500 kB chunk uyarısı + `src/lib/zip.ts` `INEFFECTIVE_DYNAMIC_IMPORT` uyarısı); `dist/` build sonrası geri alındı, commit edilmedi. Tam Vitest **993/993** ✅ — yolda bulunan tarihe duyarlı `NotificationSettings.test.tsx` beklentisi de bu dalda düzeltildi (sabit `"196 gün kaldı"` yerine gün sayısını kalıpla eşleştirme; `main`'de aynı test kırılıyor).
-- Açık kalan: Merge + `dist` commit'i + canlı deploy kullanıcı onayında (istemci-only; migration/API adımı yok).
+- Açık kalan: cPanel deploy kullanıcıda (istemci-only; migration/API adımı yok); deploy sonrası canlı build hash'i doğrulanmalı.
+
+### 2026-12-07 — Canlı kesinti: alan adı `clientHold`
+
+- Belirti: Tüm kullanıcılar çevrimdışı; site ve API'ye bağlanılamıyor, senkron durdu.
+- Kök neden: `zirveacademy.com` RDAP kaydı `client hold` (kayıt firması NICS Telekomünikasyon/Natro). Public DNS (8.8.8.8, 1.1.1.1) ve yetkili NS `NXDOMAIN` döndürüyor; hosting/API kaynaklı değil. RDAP `last changed` 2026-12-07 07:15 UTC; kayıt 2026-11-23. Neden: kayıt e-postası doğrulanmadığı için askı (kullanıcı teyidi).
+- Yapılan: Teşhis ve RDAP/DNS kanıtı; kod değişikliği yapılmadı. Kayıt e-postası doğrulandı ve askı kalktı (RDAP `active`, 15:14 UTC). Doğrulama: apex A `94.73.151.170` (DoH), site 200, `/api/health` 200 (`production`), oturumsuz `/api/sync/status` 401 JSON; canlı build `index-DaBHcuTh.js` yerel `dist` ile aynı.
+- Açık kalan: Kullanıcı hesabıyla uçtan uca senkron testi (giriş → "Şimdi senkronize et" → iki cihaz). Bazı resolver'lar negatif önbellek nedeniyle 15–60 dk daha `NXDOMAIN` döndürebilir.
 
 ### 2026-12-05 — Günlük YKS bildirimi + ayar sekmeleri (`feat/gunluk-bildirim`)
 

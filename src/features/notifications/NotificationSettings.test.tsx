@@ -281,7 +281,9 @@ test('örnek bildirim yalnızca cihazda gösterilir', async () => {
     expect(push?.showNotification).toHaveBeenCalledWith(
       'Zirve',
       expect.objectContaining({
-        body: expect.stringContaining('196 gün kaldı'),
+        body: expect.stringMatching(
+          /^YKS 2027 için \d+ gün kaldı\. Bugünkü planına bir göz at\.$/,
+        ),
         tag: 'yks-daily-preview',
       }),
     );

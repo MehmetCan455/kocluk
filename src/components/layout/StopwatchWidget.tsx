@@ -64,38 +64,40 @@ function StopwatchTime({ elapsed, large = false }: { elapsed: number; large?: bo
 
   const numberClass = cn(
     'leading-none font-semibold tabular-nums text-fg',
-    large ? 'text-[clamp(2.75rem,13vw,6.5rem)]' : 'text-[2rem]',
+    large ? 'text-[clamp(2.75rem,14.5vw,10rem)]' : 'text-[2rem]',
   );
+  // Centiseconds share the main size (muted color only) so they sit on the
+  // same baseline instead of floating up like a superscript.
   const centiClass = cn(
     'leading-none font-semibold tabular-nums text-muted',
-    large ? 'text-[clamp(2rem,9vw,4.5rem)]' : 'text-xl',
+    large ? 'text-[clamp(2.75rem,14.5vw,10rem)]' : 'text-xl',
   );
   const labelClass = cn(
     'mt-1 text-center font-medium tracking-wider text-muted uppercase',
     large ? 'text-sm' : 'text-[10px]',
   );
-  const colonClass = cn(numberClass, 'w-3 text-center text-muted');
+  const colonClass = cn(numberClass, 'w-[1ch] text-center text-muted');
 
   return (
     <div>
       <span className="sr-only">{formatStopwatch(elapsed, true)}</span>
       <div aria-hidden="true" className="flex items-start justify-center gap-[2px]">
         <span className="flex flex-col items-center">
-          <span className={numberClass}>{pad(hours)}</span>
+          <span className={cn(numberClass, 'w-[2ch] text-center')}>{pad(hours)}</span>
           <span className={labelClass}>sa</span>
         </span>
         <span className={colonClass}>:</span>
         <span className="flex flex-col items-center">
-          <span className={numberClass}>{pad(minutes)}</span>
+          <span className={cn(numberClass, 'w-[2ch] text-center')}>{pad(minutes)}</span>
           <span className={labelClass}>dk</span>
         </span>
         <span className={colonClass}>:</span>
         <span className="flex flex-col items-center">
-          <span className={numberClass}>{pad(seconds)}</span>
+          <span className={cn(numberClass, 'w-[2ch] text-center')}>{pad(seconds)}</span>
           <span className={labelClass}>sn</span>
         </span>
         <span className="flex flex-col items-center">
-          <span className={centiClass}>,{pad(centiseconds)}</span>
+          <span className={cn(centiClass, 'w-[3ch] text-center')}>,{pad(centiseconds)}</span>
           <span className={labelClass}>&nbsp;</span>
         </span>
       </div>
@@ -114,12 +116,12 @@ function StopwatchControls({
   onToggle: () => void;
   onReset: () => void;
 }) {
-  const buttonClass = large ? 'h-16 w-16' : 'h-12 w-12';
+  const buttonClass = large ? 'h-20 w-20' : 'h-12 w-12';
   return (
     <div
       className={cn(
         'flex items-center justify-center',
-        large ? 'mt-10 gap-4' : 'mt-4 gap-3',
+        large ? 'mt-12 gap-5' : 'mt-4 gap-3',
       )}
     >
       <button
@@ -132,9 +134,9 @@ function StopwatchControls({
         )}
       >
         {running ? (
-          <Pause className={cn('fill-current', large ? 'h-8 w-8' : 'h-6 w-6')} aria-hidden="true" />
+          <Pause className={cn('fill-current', large ? 'h-9 w-9' : 'h-6 w-6')} aria-hidden="true" />
         ) : (
-          <Play className={cn('fill-current', large ? 'h-8 w-8' : 'h-6 w-6')} aria-hidden="true" />
+          <Play className={cn('fill-current', large ? 'h-9 w-9' : 'h-6 w-6')} aria-hidden="true" />
         )}
       </button>
       <button
@@ -146,7 +148,7 @@ function StopwatchControls({
           'grid place-items-center rounded-full border border-line bg-raised text-fg transition-transform duration-150 hover:scale-105 active:scale-95',
         )}
       >
-        <RotateCcw className={large ? 'h-6 w-6' : 'h-5 w-5'} aria-hidden="true" />
+        <RotateCcw className={large ? 'h-7 w-7' : 'h-5 w-5'} aria-hidden="true" />
       </button>
     </div>
   );

@@ -145,6 +145,22 @@ test('tam ekrandan Escape ile çıkılır', () => {
   expect(screen.getByRole('button', { name: 'Başlat' })).toBeInTheDocument();
 });
 
+test('tam ekranda salise ana sayılarla aynı boyutta ve sabit genişliktedir', () => {
+  renderWidget();
+
+  fireEvent.click(screen.getByRole('button', { name: /Kronometreyi aç/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Tam ekran aç' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Başlat' }));
+  advance(5_500);
+
+  const centiseconds = screen.getByText(',50');
+  expect(centiseconds.className).toContain('text-[clamp(2.75rem,14.5vw,10rem)]');
+  expect(centiseconds.className).toContain('w-[3ch]');
+
+  const seconds = screen.getByText('05');
+  expect(seconds.className).toContain('w-[2ch]');
+});
+
 test('paneli kapatmak sayacı durdurmaz', () => {
   renderWidget();
 

@@ -32,18 +32,27 @@
 | API health | **200** — `{"ok":true,...,"environment":"production"}` (2026-12-07'de askı sonrası doğrulandı) |
 | Alan adı | **Aktif** — 2026-12-07'de kayıt e-postası doğrulandı, `clientHold` kalktı; apex A `94.73.151.170` |
 | Migration | 006 uygulandı |
-| Son canlı commit | `5a216d5` |
-| Son canlı build | `index-DMjoZMEI.js` |
+| Son canlı commit | `56b3c2c` (dist `6958ff2`) |
+| Son canlı build | `index-CmZXpkAy.js` |
 | GitHub Pages | Otomatik deploy **kapalı** (`workflow_dispatch`); canlı cPanel'den |
 | Ana dal | `main`, çalışma ağacı temiz |
 | Beta | Canlı kapalı beta; 10 kişiye açılım kullanıcının kontrolünde |
-| Aktif çalışma | `feat/gunluk-bildirim` — günlük YKS bildirimi + ayar sekmeleri tamamlandı; `main`’e merge ve canlı deploy kullanıcı onayında |
+| Aktif çalışma | — (kronometre `main`'de ve canlıda, 2026-12-10) |
 
 > Build hash'i her deploy'da değişir. Canlı sürümü doğrulamak için
 > `https://zirveacademy.com/` HTML'indeki `assets/index-*.js` ile yerel
 > `dist/index.html` içindeki hash'i karşılaştır.
 
-### Son doğrulama (2026-12-05)
+### Son doğrulama (2026-12-10)
+
+- `npm run typecheck` ✅ (`main` merge sonrası)
+- Vitest: **87 dosya / 993 test** ✅
+- `npm run build` ✅ (bilinen 500 kB chunk boyutu uyarısı + `src/lib/zip.ts` için `INEFFECTIVE_DYNAMIC_IMPORT` uyarısı); `dist/` commit'lendi (`6958ff2`)
+- Playwright bu oturumda koşulmadı; kronometre local preview + Vitest ile doğrulandı
+- Dexie şema sürümü **9** (değişmedi); kronometre yalnızca `localStorage` kullanır, DB/API/migration değişmedi
+- Canlı kontrol (2026-12-10, deploy sonrası): site 200 ve build `index-CmZXpkAy.js` canlıyla eşleşiyor; `/api/health` 200 `production`; oturumsuz `/api/sync/status` 401
+
+### Önceki doğrulama (2026-12-05 — tarihsel anlık görüntü)
 
 - `npm run typecheck` ✅
 - Vitest: **86 dosya / 980 test** ✅
@@ -420,8 +429,8 @@ Migration yalnızca gerektiğinde bir kez:
 
 - Ne yapıldı: Giriş alanında sağ üstte butonla açılan kronometre eklendi. Kapalıyken küçük düğmede yalnızca `HH:MM:SS` görünür; dokununca saliseli (`HH:MM:SS,cc`) büyük kart açılır: `sa/dk/sn` etiketleri, yuvarlak Başlat/Duraklat + Sıfırla düğmeleri, X kapatma ve açılış animasyonu (kullanıcı incelemesi sonrası sağ-alt konumdan sağ-üste taşındı). Büyük karttaki büyütme düğmesi dev süreli tam ekran görünümü açar (düğme/Esc kapatır). Sayaç siteye girince kendiliğinden başlamaz; çalışırken sayfa değişse, yenilense veya uygulama kapanıp açılsa bile kaldığı yerden devam eder. Durum yalnızca bu cihazda `localStorage`'da (`zirve-standalone-stopwatch-v1`) saklanır; Dexie şeması, API ve senkron değişmedi.
 - Değişen dosyalar / commit: `src/components/layout/StopwatchWidget.tsx`, `src/components/layout/StopwatchWidget.test.tsx`, `src/app/AppShell.tsx`, `src/app/AppShell.test.tsx`, `src/styles/index.css`, `docs/superpowers/specs/2026-12-10-kronometre-design.md`, `docs/superpowers/plans/2026-12-10-kronometre.md`.
-- Test sonucu: Hedefli Vitest **20/20** ✅; `npm run typecheck` ✅; `npm run build` ✅ (bilinen 500 kB chunk uyarısı + `src/lib/zip.ts` `INEFFECTIVE_DYNAMIC_IMPORT` uyarısı); `dist/` build sonrası geri alındı, commit edilmedi. Tam Vitest **993/993** ✅ — yolda bulunan tarihe duyarlı `NotificationSettings.test.tsx` beklentisi de bu dalda düzeltildi (sabit `"196 gün kaldı"` yerine gün sayısını kalıpla eşleştirme; `main`'de aynı test kırılıyor).
-- Açık kalan: `main`'e alındı (fast-forward), `dist` build'i commit'lenip GitHub'a push'landı (`6958ff2`, build `index-CmZXpkAy.js`); cPanel deploy kullanıcıda (istemci-only; migration/API adımı yok), sonrası canlı build hash'i doğrulanmalı.
+- Test sonucu: Hedefli Vitest **20/20** ✅; `npm run typecheck` ✅; `npm run build` ✅ (bilinen 500 kB chunk uyarısı + `src/lib/zip.ts` `INEFFECTIVE_DYNAMIC_IMPORT` uyarısı); `dist/` build'i `main`'de alınıp commit'lendi (`6958ff2`). Tam Vitest **993/993** ✅ — yolda bulunan tarihe duyarlı `NotificationSettings.test.tsx` beklentisi de bu dalda düzeltildi (sabit `"196 gün kaldı"` yerine gün sayısını kalıpla eşleştirme).
+- Açık kalan: Yok — `main`'e alındı (fast-forward), `dist` build'i commit'lenip GitHub'a push'landı (`6958ff2`, build `index-CmZXpkAy.js`); cPanel deploy kullanıcı tarafından yapıldı ve canlı doğrulandı (site 200 + hash eşleşmesi, `/api/health` 200 production, oturumsuz sync/status 401; 2026-12-10).
 
 ### 2026-12-07 — Canlı kesinti: alan adı `clientHold`
 

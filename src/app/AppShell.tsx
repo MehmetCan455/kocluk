@@ -92,8 +92,7 @@ export function AppShell({ children }: AppShellProps) {
 
       {isDesktop ? null : <BottomNav />}
 
-      {/* Rendered before the install prompt so the prompt (same z layer,
-          later in the DOM) paints above the stopwatch pill when both show. */}
+      {/* Floats at the top-right of every signed-in page. */}
       <StopwatchWidget />
 
       {/* Only shown when Chromium says the app is actually installable. */}

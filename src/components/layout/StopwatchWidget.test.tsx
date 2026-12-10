@@ -53,24 +53,21 @@ test('başlatır, duraklatır, devam ettirir ve sıfırlar', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Başlat' }));
 
   advance(65_000);
-  expect(screen.getByText('00:01:05')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /Kronometreyi/ })).toHaveTextContent(
-    '00:01:05',
-  );
+  expect(screen.getByText('00:01:05,00')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Duraklat' }));
   advance(30_000);
-  expect(screen.getByText('00:01:05')).toBeInTheDocument();
+  expect(screen.getByText('00:01:05,00')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Başlat' }));
   advance(55_000);
-  expect(screen.getByText('00:02:00')).toBeInTheDocument();
+  expect(screen.getByText('00:02:00,00')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Sıfırla' }));
-  expect(screen.getByText('00:00:00')).toBeInTheDocument();
+  expect(screen.getByText('00:00:00,00')).toBeInTheDocument();
 
   advance(10_000);
-  expect(screen.getByText('00:00:00')).toBeInTheDocument();
+  expect(screen.getByText('00:00:00,00')).toBeInTheDocument();
 });
 
 test('kayıtlı çalışan durum açılışta kaldığı yerden gösterir', async () => {
@@ -99,20 +96,40 @@ test('bozuk kayıt 00:00:00 durmuş hâlde açılır', async () => {
   expect(screen.getByText('00:00:00')).toBeInTheDocument();
 });
 
-test('diğer sayfalarda alt menünün üstünde, safe-area payıyla durur', () => {
-  renderWidget('/program');
-
-  const rootClass = widgetRootClass();
-  expect(rootClass).toContain('bottom-[calc(5rem+env(safe-area-inset-bottom))]');
-  expect(rootClass).not.toContain('10.5rem');
-});
-
-test('/yanlislar listesinde fotoğraf ekleme düğmesinin üstünde durur', () => {
+test('sağ üstte, mobil üst çubuğun altında durur', () => {
   renderWidget('/yanlislar');
 
-  expect(widgetRootClass()).toContain(
-    'bottom-[calc(10.5rem+env(safe-area-inset-bottom))]',
-  );
+  const rootClass = widgetRootClass();
+  expect(rootClass).toContain('top-[calc(4.5rem+env(safe-area-inset-top))]');
+  expect(rootClass).toContain('lg:top-4');
+  expect(rootClass).not.toContain('bottom-');
+});
+
+test('büyük panelde saliseyi ve sa/dk/sn etiketlerini gösterir', () => {
+  renderWidget();
+
+  fireEvent.click(screen.getByRole('button', { name: /Kronometreyi aç/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Başlat' }));
+  advance(5_500);
+
+  expect(screen.getByText('00:00:05,50')).toBeInTheDocument();
+  expect(screen.getByText('sa')).toBeInTheDocument();
+  expect(screen.getByText('dk')).toBeInTheDocument();
+  expect(screen.getByText('sn')).toBeInTheDocument();
+});
+
+test('paneli kapatmak sayacı durdurmaz', () => {
+  renderWidget();
+
+  fireEvent.click(screen.getByRole('button', { name: /Kronometreyi aç/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Başlat' }));
+  advance(5_000);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Kronometreyi kapat' }));
+  expect(screen.getByText('00:00:05')).toBeInTheDocument();
+
+  advance(5_000);
+  expect(screen.getByText('00:00:10')).toBeInTheDocument();
 });
 
 describe('formatStopwatch', () => {
@@ -121,5 +138,7 @@ describe('formatStopwatch', () => {
     expect(formatStopwatch(65_000)).toBe('00:01:05');
     expect(formatStopwatch(3_661_000)).toBe('01:01:01');
     expect(formatStopwatch(-5)).toBe('00:00:00');
+    expect(formatStopwatch(65_430, true)).toBe('00:01:05,43');
+    expect(formatStopwatch(65_430)).toBe('00:01:05');
   });
 });

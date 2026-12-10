@@ -50,6 +50,22 @@ button:not(:disabled) {
   background-color: var(--accent-strong);
 }
 
+@keyframes stopwatch-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.stopwatch-pop {
+  animation: stopwatch-pop 0.18s ease-out;
+  transform-origin: top right;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

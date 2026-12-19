@@ -18,16 +18,31 @@ final class StudyAccount
     public function exams(): array
     {
         $exams = $this->db->fetchAll('SELECT id, type, date, alan, kind, branch FROM exams
-            WHERE user_id=? AND deleted_at IS NULL ORDER BY date DESC, created_at DESC LIMIT 5', [$this->user]);
+            WHERE user_id=? AND deleted_at IS NULL ORDER BY date DESC, created_at DESC, id DESC LIMIT 5', [$this->user]);
         foreach ($exams as &$exam) {
             $exam['results'] = $this->db->fetchAll('SELECT s.seed_key AS subject, r.correct, r.wrong, r.blank,
                 r.correct - r.wrong/4 AS net FROM exam_results r INNER JOIN subjects s
                 ON s.user_id=r.user_id AND s.id=r.subject_id AND s.deleted_at IS NULL
                 WHERE r.user_id=? AND r.exam_id=? AND r.deleted_at IS NULL ORDER BY s.sort_order LIMIT 30',
                 [$this->user,$exam['id']]);
+            foreach ($exam['results'] as &$result) {
+                $result['subject'] = StudyCoach::subject($result['subject']);
+                $result['net'] = (float)$result['net'];
+            }
+            unset($result);
+            $exam['recordedNet'] = $exam['results'] ? array_sum(array_column($exam['results'], 'net')) : null;
+            if ($exam['branch']) $exam['branch'] = StudyCoach::subject($exam['branch']);
             unset($exam['id']);
         }
-        return ['exams'=>$exams,'source'=>'Zirve synced records'];
+        $count = count($exams);
+        return ['count'=>$count, 'limit'=>5, 'summary'=>$count < 5
+            ? "Zirve’de eşitlenmiş yalnızca $count deneme var."
+            : "Son 5 eşitlenmiş deneme.", 'exams'=>$exams];
+    }
+
+    private static function weekday(string $date): string
+    {
+        return ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'][(int)(new DateTimeImmutable($date))->format('w')];
     }
 
     public function schedule(string $start): array
@@ -41,7 +56,16 @@ final class StudyAccount
             AND w.week_start BETWEEN SUBDATE(?,6) AND ADDDATE(?,6)
             AND ADDDATE(w.week_start,t.day_index-1) BETWEEN ? AND ADDDATE(?,6)
             ORDER BY date,r.sort_order LIMIT 101', [$this->user,$start,$start,$start,$start]);
-        return ['tasks'=>array_slice($tasks,0,100),'truncated'=>count($tasks)>100];
+        foreach ($tasks as &$task) $task['subject'] = StudyCoach::subject($task['subject']);
+        unset($task);
+        $calendar = [];
+        $date = new DateTimeImmutable($start);
+        $loads = array_count_values(array_column($tasks, 'date'));
+        for ($i=0; $i<7; $i++) {
+            $day = $date->modify("+$i days")->format('Y-m-d');
+            $calendar[] = ['date'=>$day,'day'=>self::weekday($day),'taskCount'=>$loads[$day] ?? 0];
+        }
+        return ['calendar'=>count($tasks)>100 ? null : $calendar, 'tasks'=>array_slice($tasks,0,100),'truncated'=>count($tasks)>100];
     }
 
     // Same UUIDv5 as deterministicId(WEEK_NAMESPACE, "local:" + weekStart) on the device.
@@ -69,6 +93,7 @@ final class StudyAccount
                 }
                 return $row['id'];
             };
+            $rowsByWeek = [];
             foreach ($days as $day) {
                 $date = new DateTimeImmutable($day->date);
                 $start = $date->modify('monday this week')->format('Y-m-d');
@@ -78,20 +103,30 @@ final class StudyAccount
                 if (!$week && $this->db->fetchOne('SELECT id FROM schedule_weeks WHERE user_id=? AND id=?',
                     [$this->user,self::weekId($start)])) throw new \DomainException('Bu haftayı önce Zirve’de aç.');
                 $weekId = $week['id'] ?? $insert('scheduleWeeks',['id'=>self::weekId($start),'weekStart'=>$start,'note'=>'']);
-                $row = $this->db->fetchOne('SELECT id FROM schedule_rows WHERE user_id=? AND week_id=?
-                    AND label=? AND deleted_at IS NULL ORDER BY sort_order LIMIT 1', [$this->user,$weekId,trim($day->subject)]);
-                if (!$row) {
+                if (!isset($rowsByWeek[$weekId])) {
+                    $rowsByWeek[$weekId] = [];
+                    $rows = $this->db->fetchAll('SELECT id,label FROM schedule_rows WHERE user_id=? AND week_id=?
+                        AND deleted_at IS NULL ORDER BY sort_order', [$this->user,$weekId]);
+                    foreach ($rows as $row) {
+                        $rowsByWeek[$weekId][StudyCoach::subject($row['label'])] ??= $row['id'];
+                    }
+                }
+                $rowId = $rowsByWeek[$weekId][$day->subject] ?? null;
+                if (!$rowId) {
                     $order = $this->db->fetchOne('SELECT MAX(sort_order) AS last_row FROM schedule_rows WHERE user_id=? AND week_id=?',
                         [$this->user,$weekId]);
-                    $rowId = $insert('scheduleRows',['weekId'=>$weekId,'label'=>trim($day->subject),'order'=>($order['last_row'] ?? -1)+1]);
-                } else $rowId = $row['id'];
+                    $rowId = $insert('scheduleRows',['weekId'=>$weekId,'label'=>$day->subject,'order'=>($order['last_row'] ?? -1)+1]);
+                    $rowsByWeek[$weekId][$day->subject] = $rowId;
+                }
                 if ($this->db->fetchOne('SELECT id FROM schedule_tasks WHERE user_id=? AND week_id=? AND row_id=?
                     AND day_index=? AND deleted_at IS NULL', [$this->user,$weekId,$rowId,$index])) {
                     throw new \DomainException($day->date.' için ders satırı dolu. Hiçbir görev eklenmedi.');
                 }
                 $insert('scheduleTasks',['weekId'=>$weekId,'rowId'=>$rowId,'dayIndex'=>$index,'type'=>'free','title'=>trim($day->task)]);
             }
-            return ['saved'=>true,'added'=>count($days)];
+            return ['saved'=>true,'added'=>count($days),'summary'=>array_map(
+                static fn($d) => self::weekday($d->date).' · '.$d->subject.' · '.$d->task, $days
+            )];
         });
     }
 }

@@ -62,6 +62,40 @@ final class GeminiLinkTest extends ApiTestCase
         self::assertSame(400,$this->post('/api/mcp/register',['redirect_uris'=>['https://oauth-redirect.googleusercontent.com/r/..']])->status());
     }
 
+    public function test_four_records_and_short_distributed_tasks(): void
+    {
+        [$tokens] = $this->link(true,'coach@example.org');
+        $token = $tokens['access_token'];
+        $user = $this->userRow('coach@example.org')['id'];
+        $db = TestDatabase::database();
+        for ($i=1; $i<=5; $i++) {
+            $db->execute("INSERT INTO exams (user_id,id,type,name,date,note,created_at,updated_at,deleted_at)
+                VALUES (?,?,'TYT','private',?,'',NOW(),NOW(),?)",
+                [$user,"exam$i","2027-01-0$i",$i===5 ? '2027-01-06' : null]);
+        }
+        $output = json_decode($this->rpc($token,'zirve_son_denemeler')['result']['content'][0]['text'], true);
+        self::assertSame(4,$output['count']);
+        self::assertCount(4,$output['exams']);
+        self::assertStringContainsString('4 deneme',$output['summary']);
+        self::assertNull($output['exams'][0]['recordedNet']);
+        $days = [
+            ['date'=>'2027-01-10','subject'=>'tyt-turkce','task'=>'TYT Türkçe · Branş denemesi'],
+            ['date'=>'2027-01-10','subject'=>'ayt-fizik','task'=>'10 soru'],
+        ];
+        self::assertTrue($this->rpc($token,'zirve_gorev_ekle',compact('days'))['result']['isError']);
+        self::assertSame(0,$this->countRows('schedule_tasks'));
+        $days[1]['date']='2027-01-09';
+        $saved = $this->rpc($token,'zirve_gorev_ekle',compact('days'));
+        self::assertStringContainsString('Pazar · TYT Türkçe · Branş denemesi',$saved['result']['content'][0]['text']);
+        $week = json_decode($this->rpc($token,'zirve_programim',['start'=>'2027-01-04'])['result']['content'][0]['text'], true);
+        self::assertSame([0,0,0,0,0,1,1],array_column($week['calendar'],'taskCount'));
+        $tasks = $week['tasks'];
+        self::assertCount(2,$tasks);
+        self::assertSame('TYT Türkçe',$tasks[1]['subject']);
+        self::assertSame('Branş denemesi',$tasks[1]['title']);
+        self::assertSame('2027-01-10',$tasks[1]['date']);
+    }
+
     public function test_isolation_optional_task_sync_rotation_and_revocation(): void
     {
         [$tokens,$client,$csrf,$jar] = $this->link(true,'first@example.org');
@@ -77,9 +111,9 @@ final class GeminiLinkTest extends ApiTestCase
         $db->execute("INSERT INTO exam_results (user_id,id,exam_id,subject_id,correct,wrong,blank,net,updated_at)
             VALUES (?, 'result','exam','subject',10,3,1,9.25,NOW())",[$user]);
         $summary = $this->rpc($one,'zirve_son_denemeler')['result']['content'][0]['text'];
-        self::assertStringContainsString('ayt-fizik',$summary);
+        self::assertStringContainsString('AYT Fizik',$summary);
         self::assertStringNotContainsString('private',$summary);
-        self::assertStringNotContainsString('ayt-fizik',$this->rpc($two,'zirve_son_denemeler')['result']['content'][0]['text']);
+        self::assertStringNotContainsString('AYT Fizik',$this->rpc($two,'zirve_son_denemeler')['result']['content'][0]['text']);
         $args = ['days'=>[['subject'=>'Fizik','date'=>'2027-01-05','task'=>'10 soru çöz']]];
         self::assertSame(-32602,$this->rpc($two,'zirve_gorev_ekle',$args)['error']['code']);
         self::assertSame(-32602,$this->rpc($two,'zirve_son_denemeler',['user_id'=>'other'])['error']['code']);

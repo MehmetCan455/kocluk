@@ -22,6 +22,7 @@ final class StudyMcpTest extends ApiTestCase
     {
         $init = $this->payload($this->send('initialize', ['protocolVersion' => '2025-11-25']));
         self::assertSame('2025-11-25', $init['result']['protocolVersion']);
+        self::assertStringContainsString('deneme veya konu uydurma', $init['result']['instructions']);
         self::assertSame(0, $init['id']);
         $ack = $this->app()->handle(Request::create('POST', '/api/mcp', ['Content-Type' => 'application/json'],
             '{"jsonrpc":"2.0","method":"notifications/initialized"}'));
@@ -49,6 +50,22 @@ final class StudyMcpTest extends ApiTestCase
                 self::assertSame(['kind'=>$name === 'zirve_plan' ? 'plan' : 'exam'] + $arguments, $draft);
             }
         }
+    }
+
+    public function test_plan_preview_validates_short_titles_and_explicit_single_day(): void
+    {
+        $days = [
+            ['date'=>'2027-01-10','subject'=>'tyt-turkce','task'=>'Branş denemesi'],
+            ['date'=>'2027-01-10','subject'=>'AYT Cografya 1','task'=>'10 soru'],
+        ];
+        $plan = fn($args) => $this->payload($this->send('tools/call',['name'=>'zirve_plan','arguments'=>$args]))['result'];
+        self::assertTrue($plan(compact('days'))['isError']);
+        $preview = Json::decode($plan(['days'=>$days,'singleDay'=>true])['content'][0]['text']);
+        $draft = Json::decode(rawurldecode(explode('=', $preview['review'], 2)[1]));
+        self::assertArrayNotHasKey('singleDay',$draft);
+        self::assertSame('AYT Coğrafya-1',$draft['days'][1]['subject']);
+        $days[0]['task'] = str_repeat('Uzun ',10);
+        self::assertTrue($plan(['days'=>$days,'singleDay'=>true])['isError']);
     }
 
     public function test_rejects_foreign_origins_invalid_parameters_and_session_writes(): void

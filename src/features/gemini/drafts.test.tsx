@@ -48,6 +48,6 @@ test('exam import recomputes nets, refuses duplicates and exports only counts', 
   await expect(saveDraft(db, draft)).rejects.toThrow('zaten');
   expect((await db.examResults.toArray()).reduce((n,r)=>n+r.net,0)).toBe(71);
   const summary = await studySummary(db);
-  expect(summary).toContain('ayt-fizik 12/1/1');
+  expect(summary).toContain('AYT Fizik 12/1/1');
   expect(summary).not.toMatch(/private|Gizli|2026/);
 });

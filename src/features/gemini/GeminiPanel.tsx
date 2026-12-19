@@ -1,3 +1,4 @@
+import { studyLabel } from '@/domain/studyLabel';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -39,7 +40,7 @@ export default function GeminiPanel({ incoming, close, account }: { incoming: st
       {account && <GeminiConnection />}
       <details open={!incoming}>
         <summary className="cursor-pointer font-semibold">Beceriler ve bağlantı</summary>
-        <p className="my-2">İstediğin dosyayı indir. Gemini web’de Beceriler → Oluştur → Yükle bölümünden tek tek ekle. Bu seçenek yoksa dosyadaki talimatları sohbete yapıştır.</p>
+        <p className="my-2">Bağlayıcı temel talimatları Gemini’ye otomatik iletir. Ayrı beceriler isteğe bağlıdır. Dosyaları Gemini’de Beceriler → Oluştur → Yükle bölümünden ekleyebilirsin.</p>
         <div className="grid grid-cols-2 gap-2">
           {Object.entries(skills).map(([id, name]) => (
             <a className="rounded-xl border border-line p-3 underline" key={id}
@@ -75,7 +76,7 @@ export default function GeminiPanel({ incoming, close, account }: { incoming: st
           {draft.kind === 'plan' ? draft.days.map((d,i) =>
             <p key={i}>{d.date} · {d.subject}<br />{d.task}</p>) : <>
             <p>{draft.name} · {draft.date} · {draft.track}</p>
-            {draft.rows.map(r => <p key={r.subject}>{r.subject} · {r.correct} D / {r.wrong} Y / {r.blank} B</p>)}
+            {draft.rows.map(r => <p key={r.subject}>{studyLabel(r.subject)} · {r.correct} D / {r.wrong} Y / {r.blank} B</p>)}
             <strong>Toplam {draft.rows.reduce((s,r) => s + r.correct - r.wrong / 4, 0)} net</strong>
           </>}
           <p>Bu taslağı açık olan Zirve hesabına eklemeden önce kontrol et. Taslak bağlantısı içeriği taşır, paylaşma.</p>

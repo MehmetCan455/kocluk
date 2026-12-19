@@ -1,3 +1,4 @@
+import { studyLabel } from '@/domain/studyLabel';
 import { parseISO } from 'date-fns';
 import { z } from 'zod';
 import { getActiveDb, type KoclukDB } from '@/db/db';
@@ -28,6 +29,9 @@ export function parseDraft(raw: string) {
   const result = schema.safeParse(data);
   if (!result.success) throw new Error('Taslak biçimi veya tarih geçersiz. Zirve becerisini kullanarak yeniden oluştur.');
   const draft = result.data;
+  if (draft.kind === 'plan') {
+    for (const day of draft.days) day.subject = studyLabel(day.subject);
+  }
   if (draft.kind === 'exam') {
     const type = draft.track === 'tyt' ? 'TYT' : 'AYT';
     const alan = draft.track === 'tyt' ? undefined : draft.track;
@@ -70,7 +74,7 @@ export async function saveDraft(db: KoclukDB, draft: ReturnType<typeof parseDraf
       const week = await getOrCreateWeek(weekStartOf(d));
       const dayIndex = d.getDay() || 7;
       verify();
-      const row = week.rows.find(r => r.label === day.subject) ?? await addRow(week.week.id, day.subject);
+      const row = week.rows.find(r => studyLabel(r.label) === day.subject) ?? await addRow(week.week.id, day.subject);
       if (week.tasks.some(t => t.dayIndex === dayIndex && t.rowId === row.id)) {
         throw new Error(day.date + ' için ' + day.subject + ' satırı dolu. Taslağı düzenle.');
       }
@@ -88,10 +92,10 @@ export async function studySummary(db: KoclukDB) {
     const values = rows.filter(r => !r.deletedAt && r.examId === exam.id).map(r => {
       const key = subjects.find(s => s.id === r.subjectId)?.seedKey;
       if (!key || !/^(tyt|ayt)-[a-z0-9-]+$/.test(key)) return '';
-      return key + ' ' + r.correct + '/' + r.wrong + '/' + r.blank;
+      return studyLabel(key) + ' ' + r.correct + '/' + r.wrong + '/' + r.blank;
     }).filter(Boolean);
     return values.length ? (i + 1) + '. ' + exam.type + (exam.kind === 'branch' ? ' branş' : '') + ' — ' + values.join(', ') : '';
   }).filter(Boolean);
   if (!lines.length) throw new Error('Özet için kayıtlı deneme sonucu bulunamadı.');
-  return ['En yeniden eskiye denemelerim (doğru/yanlış/boş).', ...lines].join('\n');
+  return [`Bu özette ${lines.length} deneme var. Yalnız bunları yorumla (en yeniden eskiye, doğru/yanlış/boş).`, ...lines].join('\n');
 }

@@ -54,6 +54,6 @@ test('Zirve skills and review links work without a Gemini API key', async ({ pag
   await page.getByText('Onayla ve kaydet').click();
   await expect(page.getByText('Deneme kaydedildi.')).toBeVisible();
   await page.getByText('Son 5 denemeyi özetle').click();
-  await expect(page.getByLabel('Paylaşılacak deneme özeti')).toHaveValue(/ayt-fizik 12\/1\/1/);
+  await expect(page.getByLabel('Paylaşılacak deneme özeti')).toHaveValue(/AYT Fizik 12\/1\/1/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

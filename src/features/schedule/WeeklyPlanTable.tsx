@@ -1,3 +1,4 @@
+import { studyLabel } from '@/domain/studyLabel';
 import { CheckSquare, Link2, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -55,7 +56,7 @@ const rowCellClass =
   'border-b border-r border-line p-0.5 align-middle last:border-r-0';
 
 function cellName(row: WeeklyPlanRow, rowIndex: number): string {
-  const label = row.label.trim();
+  const label = studyLabel(row.label.trim());
   return label === '' ? `${rowIndex + 1}. satır` : label;
 }
 
@@ -202,7 +203,7 @@ export function WeeklyPlanTable({
                   >
                     <div className="flex items-center gap-1">
                       <AutoGrowTextarea
-                        value={row.label}
+                        value={studyLabel(row.label)}
                         onChange={(value) => onRenameRow(row.key, value)}
                         label={`${rowIndex + 1}. satır`}
                         placeholder="Ders / etkinlik"
@@ -226,7 +227,7 @@ export function WeeklyPlanTable({
                     const cellTasks = tasks.filter(
                       (task) => task.rowId === row.id && task.dayIndex === day.day,
                     );
-                    const rowLabel = row.label.trim() || cellName(row, rowIndex);
+                    const rowLabel = studyLabel(row.label.trim()) || cellName(row, rowIndex);
                     const addLabel = `${cellName(row, rowIndex)} ${day.label} görev ekle`;
                     return (
                       <td

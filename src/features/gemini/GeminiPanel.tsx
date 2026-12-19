@@ -3,10 +3,11 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { getActiveDb } from '@/db/db';
 import { parseDraft, saveDraft, studySummary } from './drafts';
+import { GeminiConnection } from './GeminiConnection';
 
 const skills = { analiz: 'Net analizi', program: 'Çalışma programı', deneme: 'Deneme aktarımı', soru: 'Soru çözümü' };
 
-export default function GeminiPanel({ incoming, close }: { incoming: string | null; close: () => void }) {
+export default function GeminiPanel({ incoming, close, account }: { incoming: string | null; close: () => void; account?: boolean }) {
   const [db] = useState(() => getActiveDb());
   const [raw, setRaw] = useState(incoming ?? '');
   const [summary, setSummary] = useState('');
@@ -34,7 +35,8 @@ export default function GeminiPanel({ incoming, close }: { incoming: string | nu
         <h2 className="text-base font-semibold">Gemini ile çalış</h2>
         <Button size="sm" variant="ghost" disabled={busy} onClick={close}>Kapat</Button>
       </div>
-      <p>Gemini kendi hesabının kotasını kullanır. Zirve otomatik veri göndermez. Kişisel bilgileri paylaşma.</p>
+      <p>Gemini kendi hesabının kotasını kullanır. Bağlantı verdiğinde eşitlenen deneme sonuçlarına ve görevlerine erişebilir.</p>
+      {account && <GeminiConnection />}
       <details open={!incoming}>
         <summary className="cursor-pointer font-semibold">Beceriler ve bağlantı</summary>
         <p className="my-2">İstediğin dosyayı indir. Gemini web’de Beceriler → Oluştur → Yükle bölümünden tek tek ekle. Bu seçenek yoksa dosyadaki talimatları sohbete yapıştır.</p>
@@ -44,9 +46,7 @@ export default function GeminiPanel({ incoming, close }: { incoming: string | nu
               href={'/gemini/zirve-' + id + '/SKILL.md'} download="SKILL.md">{name}</a>
           ))}
         </div>
-        <p className="mt-3 text-muted">Özel uygulama ekleyebilen hesaplar için MCP adresi</p>
-        <code className="break-all select-all">{window.location.origin}/api/mcp</code>
-        <p className="text-muted">Türkiye’de özel uygulama seçeneği görünmeyebilir. Taslakları aşağıya yapıştırarak da aktarabilirsin.</p>
+        <p className="text-muted">Özel bağlayıcı yoksa taslakları aşağıya yapıştırarak da aktarabilirsin.</p>
       </details>
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="secondary" disabled={busy} onClick={() => void act(async () => {

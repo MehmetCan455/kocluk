@@ -210,6 +210,9 @@ final class Request
             $headers[strtolower($name)] = $value;
         }
 
+        foreach (['HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION'] as $key) {
+            if (isset($_SERVER[$key]) && is_string($_SERVER[$key])) $headers['authorization'] ??= $_SERVER[$key];
+        }
         return $headers;
     }
 

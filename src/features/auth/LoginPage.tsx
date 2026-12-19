@@ -54,7 +54,7 @@ export function LoginPage() {
     try {
       await login({ email: email.trim(), password });
       clearAccountNotice();
-      navigate('/', { replace: true });
+      if (location.pathname !== '/gemini-bagla') navigate('/', { replace: true });
     } catch (caught: unknown) {
       setError(authErrorMessage(caught, 'Giriş yapılamadı. Lütfen tekrar dene.'));
       setSubmitting(false);

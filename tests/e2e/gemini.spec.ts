@@ -1,6 +1,35 @@
 import { test, expect } from '@playwright/test';
 import { completeOnboarding } from './helpers';
 
+test('Gemini permission screen keeps task creation opt-in and sends explicit consent', async ({page}) => {
+  const email = 'gemini-' + Date.now() + '@kocluk.local';
+  const password = 'e2e-sifre-123';
+  const account = await page.request.post('/api/auth/register', {
+    headers: {Origin:'http://localhost:4173'},
+    data: {email,password,displayName:'Test',privacyAccepted:true},
+  });
+  expect(account.status()).toBe(201);
+  await page.context().clearCookies();
+  const callback = 'https://oauth-redirect.googleusercontent.com/r/zirve-test';
+  const params = new URLSearchParams({redirect_uri:callback, state:'state123',canAdd:'true'});
+  await page.route('**/api/mcp/consent', r => r.fulfill({json:{redirect:callback+'?code=test&state=state123'}}));
+  await page.route(callback+'**', r => r.fulfill({body:'local callback'}));
+  await page.goto('/#/gemini-bagla?' + params);
+  await page.locator('#giris-eposta').fill(email);
+  await page.locator('#giris-sifre').fill(password);
+  await page.getByRole('button',{name:'Giriş yap',exact:true}).click();
+  await expect(page.getByText(email)).toBeVisible();
+  const opt = page.getByRole('checkbox');
+  await expect(opt).not.toBeChecked();
+  await opt.check();
+  const posted = page.waitForRequest('**/api/mcp/consent');
+  await page.getByRole('button',{name:'İzin ver ve bağla'}).click();
+  const req = await posted;
+  expect(req.postDataJSON()).toMatchObject({state:'state123',canAdd:true,allow:true});
+  expect(req.headers()['x-csrf-token']).toBeTruthy();
+  await expect(page).toHaveURL(callback+'?code=test&state=state123');
+});
+
 test('Zirve skills and review links work without a Gemini API key', async ({ page }) => {
   await completeOnboarding(page);
   const draft = { kind: 'plan', days: [{date:'2027-01-05',subject:'Fizik',task:'Çözüm & hız + %'}] };

@@ -10,6 +10,8 @@ import { Card } from '@/components/ui/Card';
 import { closeActiveDb, openUserDb } from '@/db/dbManager';
 import { LegacyTransferPrompt } from '@/features/account/LegacyTransferPrompt';
 import { NotificationSync } from '@/features/notifications/NotificationSync';
+import { GeminiConsent } from '@/features/gemini/GeminiConsent';
+import { LoginPage } from './LoginPage';
 
 function isOneOf(pathname: string, paths: readonly string[]): boolean {
   return paths.includes(pathname);
@@ -61,11 +63,12 @@ export function AuthGate({ openDb = openUserDb, closeDb = closeActiveDb }: AuthG
   const [retryKey, setRetryKey] = useState(0);
 
   const userId = user?.id ?? null;
+  const isLink = pathname === '/gemini-bagla';
   const isPublicAuthPath = isOneOf(pathname, PUBLIC_AUTH_PATHS);
   const isAuthOnlyPath = isOneOf(pathname, AUTH_ONLY_PATHS);
   const isPrivacyPath = pathname === PRIVACY_PATH;
   const requiresDb =
-    (status === 'signedIn' || status === 'offline') && userId !== null && !isPublicAuthPath;
+    (status === 'signedIn' || status === 'offline') && userId !== null && !isPublicAuthPath && !isLink;
 
   useEffect(() => {
     if (!requiresDb || userId === null) {
@@ -110,6 +113,9 @@ export function AuthGate({ openDb = openUserDb, closeDb = closeActiveDb }: AuthG
 
   // Verification and reset links arrive from e-mail and must work whether the
   // browser happens to have a session or not.
+  if (isLink) {
+    return status === 'signedOut' ? <LoginPage /> : <GeminiConsent key={location.search} />;
+  }
   if (isPublicAuthPath) {
     return <AuthRoutes />;
   }

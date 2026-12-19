@@ -45,6 +45,7 @@ export default defineConfig(({ mode }) => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,woff2,ttf}'],
           navigateFallback: 'index.html',
+          navigateFallbackDenylist: [/^\/api\//, /^\/mcp(?:\?|$)/, /^\/\.well-known\//],
           cleanupOutdatedCaches: true,
           // The push/notificationclick handlers live in a classic script outside
           // the Vite bundle; workbox prepends it to the generated worker.

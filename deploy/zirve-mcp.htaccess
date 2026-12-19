@@ -1,0 +1,4 @@
+# Zirve MCP discovery v1
+RewriteEngine On
+RewriteRule ^mcp$ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteRule ^(?:mcp|\.well-known/oauth-(?:authorization-server|protected-resource(?:/mcp)?))$ api/index.php [END]

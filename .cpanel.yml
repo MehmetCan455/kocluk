@@ -25,5 +25,11 @@ deployment:
     - /bin/cp -R dist/. $DEPLOYPATH
     - mkdir -p $DEPLOYPATH/api
     - /bin/cp -R api/. $DEPLOYPATH/api/
+    - test -f deploy/zirve-mcp.htaccess
+    - |
+      if ! grep -qF '# Zirve MCP discovery v1' "$DEPLOYPATH/.htaccess" 2>/dev/null; then
+        { cat deploy/zirve-mcp.htaccess && echo && { test ! -f "$DEPLOYPATH/.htaccess" || cat "$DEPLOYPATH/.htaccess"; }; } > "$DEPLOYPATH/.htaccess.zirve-new" &&
+        mv "$DEPLOYPATH/.htaccess.zirve-new" "$DEPLOYPATH/.htaccess"
+      fi
     - rm -f $DEPLOYPATH/api/config.php
     - case "$DEPLOYPATH" in */staging/|*/staging) touch "$DEPLOYPATH/.kocluk-staging" ;; *) rm -f "$DEPLOYPATH/.kocluk-staging" ;; esac

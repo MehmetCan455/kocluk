@@ -1,20 +1,31 @@
 # Zirve ve Gemini
 
-Öğrenci kendi Gemini hesabını kullanır. Zirve Google API anahtarı almaz, modele istek göndermez. Uygulamanın PHP tarafı hesap verisi okumayan üç araç sağlar. Bu sürümde OAuth, otomatik hesap eşleme, uzaktan kayıt veya silme yoktur.
+Öğrenci kendi Gemini hesabını kullanır. Zirve Google API anahtarı almaz, modele istek göndermez. Her öğrenci kendi Zirve oturumunda ayrı izin verir. Aile üyeliği hesapları birbirine bağlamaz.
 
-## Öğrenci kurulumu
+## Tek adresle bağlanma
+
+1. Sunucu dağıtıldıktan sonra Gemini web → Özelleştir → Bağlayıcılar → + Özel bölümüne `https://zirveacademy.com/mcp` yaz. Gelişmiş ayarları boş bırak. Zirve giriş ekranında alan adını kontrol et.
+2. Son beş eşitlenmiş denemenin ders sonuçlarını ve istenen haftalardaki görevleri Google ile paylaşmayı kabul ediyorsan bağla. Doğrudan görev eklemek için ayrıca kutuyu işaretle. Bu izni verirsen eklenen görevler ikinci bir onay beklemez.
+3. “Zirve’deki son denemelerimi incele, bu haftanın boş günlerine göre bir program öner.” Otomatik seçilmezse @ ile Zirve’yi seç. Becerileri yüklemek isteğe bağlıdır.
+4. Ayarlar → Hesap → Gemini ile çalış → Tüm Gemini bağlantılarını kaldır ile erişimi kapatabilirsin. Gemini’deki bağlayıcıyı ayrıca kaldır. Google’daki konuşma geçmişi Zirve’den silinmez.
+
+## Beceriler ve elle aktarım
 
 1. Zirve → Ayarlar → Hesap → Gemini ile çalış bölümünden istediğin beceriyi indir. [Gemini web](https://gemini.google.com/app) → Beceriler → Oluştur → Yükle ile her SKILL.md dosyasını ayrı yükle. Dosya adının SKILL.md olarak kalmasına dikkat et. Seçenek yoksa dosyanın talimat bölümünü sohbete yapıştır.
 2. Deneme analizi için son beş denemeyi özetle, metni incele ve yalnızca paylaşacağın satırları Gemini’ye kopyala. Özet ad, not, tarih, fotoğraf veya hesap kimliği içermez. Sonuç görsellerinde kişisel alanları kırp.
 3. “Son denemelerime göre gelecek pazartesiden itibaren beş gün, günde 45 dakika çalışacağım. Zirve program taslağı çıkar.” veya “Bu AYT sayısal sonuçlarını Zirve deneme taslağına çevir.” diye sor.
 4. Taslağı kopyalayıp aynı ekrana yapıştır. Tarihleri, dersleri ve açık hesabı kontrol et. Onayla ve kaydet düğmesi mevcut kayıt akışını kullanır. Aynı isim ve tarihte deneme veya aynı ders satırında dolu gün varsa işlemi durdurur. Taslak bağlantısı tarayıcı geçmişinde görünebilir. Başkalarıyla paylaşma.
 
-## MCP seçeneği
+## Sunucu ve doğrulama
 
-[Google özel uygulama koşulları](https://support.google.com/gemini/answer/17209137) ve [beceri kurulumu](https://support.google.com/gemini/answer/17094296) değişebilir. Özel uygulama için ABD, İngilizce, kişisel Google hesabı, açık geçmiş ve 18 yaş koşulları var. Beceriler ayrı bir özelliktir. MCP olmadan JSON aktarımı çalışır.
+[Google özel uygulama koşulları](https://support.google.com/gemini/answer/17209137) ve [beceri kurulumu](https://support.google.com/gemini/answer/17094296) değişebilir. Menü ve bağlantı desteğini her hesapta dene. MCP olmadan JSON aktarımı çalışır.
 
-Bu dalın web derlemesi ve PHP kodu aynı HTTPS alan adına dağıtıldıktan sonra desteklenen hesapta Gemini web → Settings → Connected Apps → Custom apps bölümüne site kökü ve /api/mcp yolunu gir. Canlı dağıtım bu çalışmaya dahil değil. Natro için güncel dist derlemesi gerekir. app_url doğru HTTPS kök adresini göstermeli. Açık bir Zirve oturumu ile bağlantıyı tarayıcıda aç. Oturum açma yönlendirmesinde taslak kaybolursa JSON'u yapıştır.
+Önce ayrı test veritabanında api/bin/migrate.php ile 008_mcp.sql dahil geçişleri uygula. Kod bu tabloları hesap silme ve şifre değişiminde de kullanır. Natro için aynı dalın güncel dist derlemesi ve PHP kodu birlikte gerekir. app_url HTTPS kökü olmalı. .cpanel.yml dağıtımda deploy/zirve-mcp.htaccess kurallarını mevcut kök dosyanın başına bir kez ekler. Önce mevcut yönlendirmelerle uyumluluğunu kontrol et. Önceki servis çalışanı etkinse güncelle ve sayfayı yeniden aç.
 
-Streamable HTTP, JSON-RPC 2.0, 2025-11-25. POST /api/mcp mevcut genel IP kotasına tabidir. Oturum çerezi kullanılmaz. Araçlar kimlik, hesap seçimi veya uzak URL kabul etmez. zirve_net doğru eksi yanlış/4 hesabı yapar. zirve_plan ve zirve_deneme kaydedilmemiş taslağı URL parçası olarak döndürür. Ders katalog doğrulaması ve kesin kayıt kullanıcının tarayıcısında gerçekleşir. Tam TYT ve tek alanlı tam AYT desteklenir. Branş denemesi aktarılmaz. Bir taslak en fazla yedi görev içerebilir.
+POST /mcp kimliksiz çağrıda 401 ve WWW-Authenticate döndürür. /.well-known/oauth-protected-resource/mcp ve /.well-known/oauth-authorization-server JSON olmalı. [Google OAuth](https://developers.google.com/connected-apps/mcp/oauth) için dinamik istemci kaydı ve PKCE S256 kullanılır. Google dönüş adresleri kayıt sırasında filtrelenir ve birebir eşleşir. Kod 2 dakika, erişim 1 saat, dönen yenileme anahtarı 30 gün geçerlidir. İzin ve kaldırma işlemleri Zirve oturumu ile CSRF doğrulaması gerektirir.
+
+zirve_son_denemeler ve zirve_programim araçları hesap kimliğini yalnızca erişim anahtarından alır. Eşitlenmemiş cihaz verileri görünmez. Ek izin varsa zirve_gorev_ekle aynı işlemde 1–7 görev ekler. Çakışma tüm işlemi iptal eder. Kayıtlar bir sonraki eşitlemede cihazlara gelir. Deneme aktarımı taslak üzerinden hâlâ öğrenci onayı ister.
+
+Streamable HTTP, JSON-RPC 2.0, 2025-11-25. Mevcut genel IP kotası geçerlidir. Ayrı POST /api/mcp yolu anonimdir ve sadece şu üç hesapsız aracı sunar. zirve_net doğru eksi yanlış/4 hesabı yapar. zirve_plan ve zirve_deneme kaydedilmemiş taslağı URL parçası olarak döndürür. Tam TYT ve tek alanlı tam AYT desteklenir.
 
 Yerel kontroller için npm run typecheck, npm run test:run -- src/features/gemini ve npm run test:e2e -- tests/e2e/gemini.spec.ts kullanılır. PHP tarafında yalnızca izole test veritabanıyla api/vendor/bin/phpunit -c api/phpunit.xml --filter StudyMcpTest çalıştırılır.

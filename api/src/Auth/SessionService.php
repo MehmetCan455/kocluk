@@ -188,6 +188,7 @@ final class SessionService
 
     public function revokeAll(string $userId): void
     {
+        $this->database->execute('DELETE FROM mcp_grants WHERE user_id = ?', [$userId]);
         $this->database->execute(
             'UPDATE `sessions` SET `revoked_at` = ? WHERE `user_id` = ? AND `revoked_at` IS NULL',
             [Clock::nowSql(), $userId],
@@ -200,6 +201,7 @@ final class SessionService
      */
     public function revokeOthers(string $userId, string $currentToken): void
     {
+        $this->database->execute('DELETE FROM mcp_grants WHERE user_id = ?', [$userId]);
         $this->database->execute(
             'UPDATE `sessions` SET `revoked_at` = ?'
             . ' WHERE `user_id` = ? AND `id` <> ? AND `revoked_at` IS NULL',

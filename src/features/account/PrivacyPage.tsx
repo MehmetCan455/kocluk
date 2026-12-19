@@ -45,7 +45,7 @@ const SECTIONS: ReadonlyArray<{ title: string; body: readonly string[] }> = [
       'Veriler Türkiye’deki Natro sunucularında (İstanbul) barındırılır. Barındırma dışında verilerin paylaşıldığı bir reklam ağı, analitik hizmeti veya üçüncü taraf izleme aracı yoktur.',
       'Günlük geri sayım bildirimini açarsan, cihazının tarayıcısının ürettiği bildirim abonelik adresi Google (Chrome/Android), Apple (Safari/iPhone), Mozilla (Firefox) veya Microsoft (Edge) push servisine iletilir. Bildirim metni, sınav adı ve tarihi bu servislere gönderilmez; yalnızca boş bir "bildirim göster" isteği gider. Bu teknik veri yurt dışındaki push servislerine aktarılır.',
       'Bildirimi kapatırsan abonelik adresi silinir; push servisi yalnızca teknik iletim için kullanılır.',
-      'Gemini için deneme özeti cihazında hazırlanır. Sohbete yapıştırdığın bilgiler ve yüklediğin görseller Google tarafından işlenebilir. Zirve MCP araçları yalnızca çağrıda verilen bilgileri işler. Taslak bağlantısında sonuçlar veya görevler bulunabileceği için bağlantıyı başkalarıyla paylaşma.',
+      'Gemini bağlantısı isteğe bağlıdır. Bağladığında Google son beş eşitlenmiş denemenin tarihlerini, ders sonuçlarını ve istediği haftalardaki görevleri okuyabilir. Ayrıca izin verirsen programına yeni görev ekleyebilir. Ayarlar → Hesap → Gemini ile çalış üzerinden erişimi kaldırabilirsin. Daha önce Google ile paylaşılan veriler silinmez. Özet, fotoğraf ve taslak bağlantılarına kişisel bilgi ekleme.',
     ],
   },
   {

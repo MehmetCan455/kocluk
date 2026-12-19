@@ -19,6 +19,8 @@ final class MigrationTest extends TestCase
     private const SUBJECT_ID = '77777777-7777-4777-8777-777777777777';
 
     private const TABLES = [
+        'mcp_clients',
+        'mcp_grants',
         'schema_migrations',
         'users',
         'sessions',

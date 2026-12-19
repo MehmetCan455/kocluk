@@ -251,7 +251,7 @@ export function SettingsPage() {
               <div className="space-y-6">
                 {gemini || incoming !== null ? (
                   <Suspense fallback={<p>Gemini araçları açılıyor…</p>}>
-                    <GeminiPanel key={JSON.stringify([user?.id, incoming])} incoming={incoming}
+                    <GeminiPanel account key={JSON.stringify([user?.id, incoming])} incoming={incoming}
                       close={() => {
                         setGemini(false);
                         const next = new URLSearchParams(params);

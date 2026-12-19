@@ -42,6 +42,7 @@ DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
     # Source, CLI, migration, test, vendor and VCS directories: 403. The
     # leading "/*" tolerates "//src/..." paths: per-directory rewrite input

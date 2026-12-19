@@ -112,6 +112,18 @@ final class App
 
         $this->addRoute('GET', '/api/health', $this->health(...));
         $this->addRoute('POST', '/api/mcp', fn(Request $request) => StudyMcp::handle($request, $this->siteOrigin()));
+        $link = fn() => new GeminiLink($this->database(), $this->siteOrigin());
+        foreach (['oauth-protected-resource', 'oauth-protected-resource/mcp', 'oauth-authorization-server'] as $path) {
+            $this->addRoute('GET', '/.well-known/' . $path, fn(Request $r) => $link()->metadata($r));
+        }
+        $this->addRoute('POST', '/mcp', fn(Request $r) => $link()->serve($r));
+        $this->addRoute('POST', '/api/mcp/register', fn(Request $r) => $link()->register($r));
+        $this->addRoute('GET', '/api/mcp/authorize', fn(Request $r) => $link()->authorize($r));
+        $this->addRoute('POST', '/api/mcp/token', fn(Request $r) => $link()->exchange($r));
+        $this->addRoute('POST', '/api/mcp/revoke', fn(Request $r) => $link()->exchange($r));
+        $this->addRoute('POST', '/api/mcp/consent', fn(Request $r) => $link()->consent($r, $this->currentSession($r)['userId']));
+        $this->addRoute('GET', '/api/mcp/connection', fn(Request $r) => $link()->connection($this->currentSession($r)['userId'], false));
+        $this->addRoute('POST', '/api/mcp/disconnect', fn(Request $r) => $link()->connection($this->currentSession($r)['userId'], true));
         $this->addRoute('POST', '/api/auth/register', $this->register(...));
         $this->addRoute('POST', '/api/auth/login', $this->login(...));
         $this->addRoute('POST', '/api/auth/logout', $this->logout(...));
@@ -190,8 +202,10 @@ final class App
             return;
         }
 
-        // Stateless calculators and drafts only. Never give MCP access to a cookie session.
-        if ($request->path === '/api/mcp' && $request->method === 'POST') {
+        // Only non-cookie endpoints. Browser consent and disconnect still require CSRF.
+        if ($request->method === 'POST' && in_array($request->path, [
+            '/api/mcp', '/mcp', '/api/mcp/register', '/api/mcp/token', '/api/mcp/revoke',
+        ], true)) {
             if ($request->header('Origin') !== null) $this->requireTrustedOrigin($request);
             return;
         }

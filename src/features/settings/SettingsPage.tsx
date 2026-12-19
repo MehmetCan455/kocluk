@@ -1,4 +1,5 @@
 import { lazy, Suspense, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthProvider';
 import { useAppSettings } from '@/app/SettingsProvider';
 import { Card } from '@/components/ui/Card';
@@ -19,7 +20,7 @@ import { LocalDataResetPanel } from './LocalDataResetPanel';
 import { StoragePanel } from './StoragePanel';
 import { SubjectVisibility } from './SubjectVisibility';
 
-// JSZip and zod are only needed when the user opens the backup panel.
+const GeminiPanel = lazy(() => import('../gemini/GeminiPanel'));
 const BackupPanel = lazy(() =>
   import('./BackupPanel').then((module) => ({ default: module.BackupPanel })),
 );
@@ -60,6 +61,9 @@ function formatExamDate(value: string): string {
 }
 
 export function SettingsPage() {
+  const [params, setParams] = useSearchParams();
+  const incoming = params.get('zirve');
+  const [gemini, setGemini] = useState(false);
   const { user } = useAuth();
   const { settings, updateSettings } = useAppSettings();
   const [tab, setTab] = useState<SettingsTabId>('hesap');
@@ -245,6 +249,23 @@ export function SettingsPage() {
             label: 'Hesap',
             content: (
               <div className="space-y-6">
+                {gemini || incoming !== null ? (
+                  <Suspense fallback={<p>Gemini araçları açılıyor…</p>}>
+                    <GeminiPanel key={JSON.stringify([user?.id, incoming])} incoming={incoming}
+                      close={() => {
+                        setGemini(false);
+                        const next = new URLSearchParams(params);
+                        next.delete('zirve');
+                        setParams(next, { replace: true });
+                      }} />
+                  </Suspense>
+                ) : (
+                  <button type="button" className="rounded-xl border border-line bg-raised p-4 text-left w-full"
+                    onClick={() => setGemini(true)}>
+                    <strong>Gemini ile çalış</strong>
+                    <span className="block text-sm text-muted">Becerileri indir, deneme özeti hazırla veya taslak aktar.</span>
+                  </button>
+                )}
                 {profileCard}
                 <AccountIdentityCard />
                 <AccountSessionCard />

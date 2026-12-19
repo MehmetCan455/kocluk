@@ -111,6 +111,7 @@ final class App
         $this->router = new Router();
 
         $this->addRoute('GET', '/api/health', $this->health(...));
+        $this->addRoute('POST', '/api/mcp', fn(Request $request) => StudyMcp::handle($request, $this->siteOrigin()));
         $this->addRoute('POST', '/api/auth/register', $this->register(...));
         $this->addRoute('POST', '/api/auth/login', $this->login(...));
         $this->addRoute('POST', '/api/auth/logout', $this->logout(...));
@@ -186,6 +187,12 @@ final class App
         }
 
         if (!isset($this->registered[$request->method . ' ' . $request->path])) {
+            return;
+        }
+
+        // Stateless calculators and drafts only. Never give MCP access to a cookie session.
+        if ($request->path === '/api/mcp' && $request->method === 'POST') {
+            if ($request->header('Origin') !== null) $this->requireTrustedOrigin($request);
             return;
         }
 

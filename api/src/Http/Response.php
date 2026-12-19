@@ -73,6 +73,11 @@ final class Response
         return new self(Json::encode($data), $status, $merged);
     }
 
+    public static function accepted(): self
+    {
+        return new self('', 202, self::json([])->headers);
+    }
+
     public function status(): int
     {
         return $this->status;

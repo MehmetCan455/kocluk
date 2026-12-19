@@ -6,6 +6,10 @@ import { getActiveDb } from '@/db/db';
 import { parseDraft, saveDraft, studySummary } from './drafts';
 import { GeminiConnection } from './GeminiConnection';
 
+const dateText = (date: string) => new Date(date + 'T12:00:00').toLocaleDateString('tr-TR', {
+  weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+});
+const tracks = { tyt: 'TYT', sayisal: 'AYT Sayısal', ea: 'AYT Eşit Ağırlık', sozel: 'AYT Sözel' };
 const skills = { analiz: 'Net analizi', program: 'Çalışma programı', deneme: 'Deneme aktarımı', soru: 'Soru çözümü' };
 
 export default function GeminiPanel({ incoming, close, account }: { incoming: string | null; close: () => void; account?: boolean }) {
@@ -36,6 +40,7 @@ export default function GeminiPanel({ incoming, close, account }: { incoming: st
         <h2 className="text-base font-semibold">Gemini ile çalış</h2>
         <Button size="sm" variant="ghost" disabled={busy} onClick={close}>Kapat</Button>
       </div>
+      {!incoming && <>
       <p>Gemini kendi hesabının kotasını kullanır. Bağlantı verdiğinde eşitlenen deneme sonuçlarına ve görevlerine erişebilir.</p>
       {account && <GeminiConnection />}
       <details open={!incoming}>
@@ -64,22 +69,40 @@ export default function GeminiPanel({ incoming, close, account }: { incoming: st
           setMessage('Özet kopyalandı. Gemini sohbetine yapıştırabilirsin.');
         })}>Özeti kopyala</Button>
       </>}
+      </>}
       {!done && <>
-        <label className="block font-semibold">Gemini taslağı
+        {!draft && !incoming && <label className="block font-semibold">Gemini taslağı
           <textarea className="mt-2 w-full rounded-xl border border-line bg-canvas p-3 font-mono text-sm font-normal"
-            placeholder="JSON taslağını buraya yapıştır" rows={3} value={raw} maxLength={12000}
+            placeholder="Gemini’den kopyaladığın taslağı yapıştır" rows={3} value={raw} maxLength={12000}
             disabled={busy} onChange={e => { setRaw(e.target.value); setMessage(''); }} />
-        </label>
+        </label>}
         {error && <p role="alert" className="text-danger">{error}</p>}
         {draft && <div className="space-y-3 break-words rounded-xl bg-canvas p-3">
           <strong>Önizleme · Henüz kaydedilmedi</strong>
-          {draft.kind === 'plan' ? draft.days.map((d,i) =>
-            <p key={i}>{d.date} · {d.subject}<br />{d.task}</p>) : <>
-            <p>{draft.name} · {draft.date} · {draft.track}</p>
-            {draft.rows.map(r => <p key={r.subject}>{studyLabel(r.subject)} · {r.correct} D / {r.wrong} Y / {r.blank} B</p>)}
-            <strong>Toplam {draft.rows.reduce((s,r) => s + r.correct - r.wrong / 4, 0)} net</strong>
+          {draft.kind === 'plan' ? <>
+            <h3 className="text-lg font-semibold">Çalışma programı · {draft.days.length} görev</h3>
+            {[...draft.days].sort((a,b) => a.date.localeCompare(b.date)).map((d,i) =>
+              <div key={i} className="rounded-xl border border-line bg-surface p-3">
+                <div className="flex flex-wrap justify-between gap-1 text-xs text-muted">
+                  <span>{dateText(d.date)}</span>
+                  <span>{d.type === 'book' ? 'Soru bankası' : d.type === 'topic' ? 'Konu tekrarı' : 'Serbest görev'}</span>
+                </div>
+                <p className="mt-1"><strong>{d.subject}</strong><br />{d.task}</p>
+              </div>)}
+          </> : <>
+            <h3 className="text-lg font-semibold">{draft.name}</h3>
+            <p className="text-muted">{tracks[draft.track]} · {dateText(draft.date)}</p>
+            <table className="w-full text-right tabular-nums">
+              <thead><tr><th className="text-left">Ders</th><th>D</th><th>Y</th><th>B</th><th>Net</th></tr></thead>
+              <tbody>{draft.rows.map(r => <tr key={r.subject} className="border-t border-line">
+                <td className="py-2 text-left">{studyLabel(r.subject)}</td><td>{r.correct}</td><td>{r.wrong}</td>
+                <td>{r.blank}</td><td>{(r.correct-r.wrong/4).toLocaleString('tr-TR')}</td>
+              </tr>)}</tbody>
+            </table>
+            <strong>Toplam {draft.rows.reduce((s,r) => s + r.correct - r.wrong / 4, 0).toLocaleString('tr-TR')} net</strong>
           </>}
-          <p>Bu taslağı açık olan Zirve hesabına eklemeden önce kontrol et. Taslak bağlantısı içeriği taşır, paylaşma.</p>
+          <p className="text-xs text-muted">Açık olan Zirve hesabına eklenecek. Bağlantı taslağı içerir, paylaşma.</p>
+          {!incoming && <Button variant="ghost" disabled={busy} onClick={() => { setRaw(''); setMessage(''); }}>Başka taslak seç</Button>}
           <Button disabled={busy} onClick={() => void act(async () => {
             if (!draft) return;
             await saveDraft(db, draft);

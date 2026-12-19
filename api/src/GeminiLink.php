@@ -93,13 +93,16 @@ final class GeminiLink
         if (!$this->validRequest($q)) return self::fail();
         $params = ['state'=>$q['state']];
         if (($q['allow'] ?? null) === true) {
+            // Existing 0/1 grants retain their exact permissions. Level 2 adds resource lookup.
+            $level = ($q['canAdd'] ?? false) === true ? 1 : 0;
+            if ($level === 1 && ($q['resources'] ?? false) === true) $level = 2;
             $params['code'] = bin2hex(random_bytes(32));
             $this->db->execute('DELETE FROM mcp_grants WHERE expires_at <= UTC_TIMESTAMP()');
             $this->db->execute('INSERT INTO mcp_grants
                 (id,user_id,client_id,redirect_uri,challenge,can_add,code_hash,expires_at)
                 VALUES (?,?,?,?,?,?,?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 2 MINUTE))',
                 [bin2hex(random_bytes(32)), $user, $q['client_id'], $q['redirect_uri'], $q['code_challenge'],
-                    (int)(($q['canAdd'] ?? false) === true), hash('sha256', $params['code'])]);
+                    $level, hash('sha256', $params['code'])]);
         } else {
             $params['error'] = 'access_denied';
         }
@@ -111,7 +114,7 @@ final class GeminiLink
         if ($disconnect) $this->db->execute('DELETE FROM mcp_grants WHERE user_id=?', [$user]);
         $info = $this->db->fetchOne('SELECT COUNT(*) AS n, MAX(can_add) AS can_add FROM mcp_grants
             WHERE user_id=? AND access_hash IS NOT NULL AND expires_at>UTC_TIMESTAMP()', [$user]);
-        return Response::json(['connected'=>(bool)$info['n'], 'canAdd'=>(bool)$info['can_add']]);
+        return Response::json(['connected'=>(bool)$info['n'], 'canAdd'=>(bool)$info['can_add'], 'resources'=>(int)$info['can_add']===2]);
     }
 
     public function exchange(Request $request): Response
@@ -179,6 +182,6 @@ final class GeminiLink
         if (!$row) return Response::json(['error'=>'unauthorized'],401,[
             'WWW-Authenticate'=>'Bearer resource_metadata="'.$this->origin.'/.well-known/oauth-protected-resource/mcp", scope="'.self::SCOPE.'"',
         ]);
-        return StudyMcp::handle($request,$this->origin,new StudyAccount($this->db,$row['user_id'],(bool)$row['can_add']));
+        return StudyMcp::handle($request,$this->origin,new StudyAccount($this->db,$row['user_id'],(bool)$row['can_add'],(int)$row['can_add']===2));
     }
 }

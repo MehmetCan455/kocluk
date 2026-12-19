@@ -43,7 +43,7 @@ final class StudyMcp
                 'protocolVersion' => in_array($params->protocolVersion ?? null, self::VERSIONS, true)
                     ? $params->protocolVersion : self::VERSIONS[0],
                 'capabilities' => ['tools' => (object) ['listChanged' => false]],
-                'serverInfo' => ['name' => 'zirve-akademi', 'version' => '1.1.0'],
+                'serverInfo' => ['name' => 'zirve-akademi', 'version' => '1.2.0'],
                 'instructions' => StudyCoach::GUIDE,
             ],
             'ping' => new \stdClass(),
@@ -56,9 +56,9 @@ final class StudyMcp
         return Response::json(['jsonrpc' => '2.0', 'id' => $id, 'result' => $result]);
     }
 
-    private static function schema(array $fields): array
+    private static function schema(array $fields, array $optional = []): array
     {
-        return ['type' => 'object', 'properties' => (object)$fields, 'required' => array_keys(array_diff_key($fields, ['singleDay'=>true])), 'additionalProperties' => false];
+        return ['type' => 'object', 'properties' => (object)$fields, 'required' => array_values(array_diff(array_keys($fields), $optional)), 'additionalProperties' => false];
     }
 
     private static function tools(?StudyAccount $account): array
@@ -68,29 +68,39 @@ final class StudyMcp
         $text = ['type' => 'string', 'minLength' => 1, 'maxLength' => 60];
         $row = self::schema(['subject' => $text, 'correct' => $number, 'wrong' => $number, 'blank' => $number]);
         $rows = ['type' => 'array', 'minItems' => 1, 'maxItems' => 10, 'items' => $row];
-        $day = self::schema(['date' => $date, 'subject' => $text,
-            'task' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 140]]);
+        $fields = ['date'=>$date,'subject'=>$text,'task'=>['type'=>'string','minLength'=>1,'maxLength'=>140]];
+        $native = $account?->resources ?? false;
+        if ($native) {
+            $page = ['type'=>'integer','minimum'=>1,'maximum'=>2147483647];
+            $fields += ['type'=>['type'=>'string','enum'=>['free','book','topic']],
+                'topicId'=>$text,'userBookId'=>$text,'fromPage'=>$page,'toPage'=>$page];
+        }
+        $day = self::schema($fields, $native ? ['task','topicId','userBookId','fromPage','toPage'] : []);
         $plan = ['days'=>['type'=>'array','minItems'=>1,'maxItems'=>7,'items'=>$day],
             'singleDay'=>['type'=>'boolean','description'=>'Yalnızca kullanıcı açıkça tek güne birden fazla görev istediyse true.']];
         $style = ' Haftalık planı uygun günlere dağıt. Ders adı TYT Türkçe gibi yazılır. Görev 2–4 sözcük, en çok 36 karakter. Gün ve ders adını tekrarlama. Örnek: Branş denemesi.';
+        if ($native) $style .= ' Önce zirve_kaynaklar çağır. Konu tekrarında type=topic ve topicId, soru bankasında type=book, userBookId, fromPage ve toPage kullan. Sadece diğer görevler için type=free ve task gönder.';
         $spec = [
             ['zirve_net', 'Compute YKS nets by subject from supplied counts. No account lookup.', ['rows' => $rows]],
-            ['zirve_plan', 'Kaydetmeden program taslağı hazırla. Onay bağlantısını aynen göster.'.$style, $plan],
+            ['zirve_plan', 'Kaydetmeden program taslağı hazırla. Sadece [Zirve’de önizle](review) bağlantısı göster.'.$style, $plan],
             ['zirve_deneme', 'Prepare a full YKS exam review link. Ask for missing counts. No save. '
                 . 'Use subject keys with tyt- prefix for tyt: turkce 40, tarih 5, cografya 5, felsefe 5, din-kulturu 5, matematik 40, fizik 7, kimya 7, biyoloji 6. '
                 . 'Use ayt- prefix for sayisal: matematik 40, fizik 14, kimya 13, biyoloji 13. '
                 . 'For ea and sozel use ayt-edebiyat 24, ayt-tarih-1 10, ayt-cografya-1 6. Add ayt-matematik 40 for ea or ayt-tarih-2 11, ayt-cografya-2 11, ayt-felsefe-grubu 12, ayt-din-kulturu 6 for sozel. '
-                . 'If separate, use matematik 30 and geometri 10 with corresponding prefix. Show review URL unchanged.',
+                . 'If separate, use matematik 30 and geometri 10 with corresponding prefix. Link to review as [Zirve’de önizle](URL). Never print JSON.',
                 ['date' => $date, 'name' => $text, 'track' => ['type' => 'string', 'enum' => self::TRACKS], 'rows' => $rows]],
         ];
         if ($account) {
-            $spec[] = ['zirve_son_denemeler', 'Zirve Akademi: Analiz için önce bu aracı çağır. En fazla 5 kayıt gelir. count istenenden azsa summary ile başla. Sadece exams içindeki kayıtları kullan. recordedNet yalnız kayıtlı derslerin toplamıdır. Eksik deneme uydurma.', []];
+            if ($native) {
+                $spec[] = ['zirve_kaynaklar','Konu tekrarı ve kitap görevleri için dersin eşitlenmiş konularını ve aktif kitaplarını bul. subject örneği TYT Türkçe. Kimlikleri tahmin etme.', ['subject'=>$text]];
+            }
+            $spec[] = ['zirve_son_denemeler', 'Zirve Akademi: Analiz için önce bu aracı çağır. En fazla 5 kayıt gelir. count istenenden azsa summary ile başla. Sadece exams içindeki kayıtları kullan. recordedNet yalnız kayıtlı derslerin toplamıdır. Eksik deneme uydurma.'.($native ? ' Sadece branş istenirse kind=branch kullan.' : ''), $native ? ['kind'=>['type'=>'string','enum'=>['all','branch']]] : []];
             $spec[] = ['zirve_programim', 'Zirve programımdaki görevleri, verilen tarihten başlayarak 7 gün için getir. start YYYY-MM-DD. Haftalık görevlerde calendar içindeki az dolu günleri tercih et. truncated=true ise eksik günleri boş varsayma.', ['start'=>$date]];
             if ($account->canAdd) {
                 $spec[] = ['zirve_gorev_ekle', 'Yalnızca kullanıcı açıkça Zirve programına kaydetmeyi istediğinde 1-7 görev ekle. Önce zirve_programim ile doluluğu kontrol et.'.$style, $plan];
             }
         }
-        return array_map(static fn($s) => ['name' => $s[0], 'description' => $s[1], 'inputSchema' => self::schema($s[2]),
+        return array_map(static fn($s) => ['name' => $s[0], 'description' => $s[1], 'inputSchema' => self::schema($s[2], ['singleDay','kind']),
             'annotations' => ['readOnlyHint' => $s[0] !== 'zirve_gorev_ekle', 'openWorldHint' => false, 'destructiveHint' => false]], $spec);
     }
 
@@ -133,6 +143,15 @@ final class StudyMcp
             try {
                 $args->days = StudyCoach::prepare($args->days, $args->singleDay ?? false);
                 unset($args->singleDay);
+                foreach ($args->days as $day) {
+                    if ($account?->resources && $day->type === 'free' &&
+                        preg_match('/(?:konu tekrarı|soru bankası|sayfa\s*\d|\bs\.\s*\d)/iu', $day->task)) {
+                        throw new \DomainException('Önce zirve_kaynaklar ile konu veya kitabı bul. Eksik bilgiyi öğrenciye sor.');
+                    }
+                }
+                if ($name === 'zirve_plan' && $account) {
+                    foreach ($args->days as $day) $account->fields($day);
+                }
             } catch (\DomainException $e) {
                 return ['isError'=>true,'content'=>[['type'=>'text','text'=>$e->getMessage()]]];
             }
@@ -140,7 +159,8 @@ final class StudyMcp
         if ($account) {
             try {
                 $output = match ($name) {
-                    'zirve_son_denemeler' => $account->exams(),
+                    'zirve_son_denemeler' => $account->exams($args->kind ?? 'all'),
+                    'zirve_kaynaklar' => $account->sources($args->subject),
                     'zirve_programim' => $account->schedule($args->start),
                     'zirve_gorev_ekle' => $account->add($args->days),
                     default => null,
@@ -163,7 +183,7 @@ final class StudyMcp
         }
         if ($name !== 'zirve_net') {
             $draft = ['kind' => $name === 'zirve_plan' ? 'plan' : 'exam'] + (array) $args;
-            $output['review'] = $origin . '/#/ayarlar?zirve=' . rawurlencode(Json::encode($draft));
+            $output['review'] = $origin . '/#/ayarlar?zirve=v2.' . rtrim(strtr(base64_encode(Json::encode($draft)), '+/', '-_'), '=');
             $output['saved'] = false;
         }
         return ['content' => [['type' => 'text', 'text' => Json::encode($output)]]];

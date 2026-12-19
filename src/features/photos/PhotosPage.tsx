@@ -1,3 +1,4 @@
+import { TopicBreakdown } from './TopicBreakdown';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Camera, Check, FlaskConical, Plus, Tags, Trash2 } from 'lucide-react';
@@ -218,6 +219,11 @@ export function PhotosPage() {
         </Card>
       ) : null}
 
+      {!selecting && <TopicBreakdown subjects={subjects} select={next => {
+        handleFiltersChange(next);
+        document.getElementById('photo-results')?.scrollIntoView?.({block:'start'});
+      }} />}
+      <div id="photo-results" className="scroll-mt-20" />
       <PhotoFilters
         value={filters}
         subjects={subjectOptions}

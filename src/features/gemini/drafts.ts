@@ -1,4 +1,5 @@
 import { studyLabel } from '@/domain/studyLabel';
+import { branchDisplayLabel, getBranchExam } from '@/features/exams/branchConfig';
 import { parseISO } from 'date-fns';
 import { z } from 'zod';
 import { getActiveDb, type KoclukDB } from '@/db/db';
@@ -10,10 +11,18 @@ import { getExamSubjectConfig } from '@/features/exams/examConfig';
 const date = z.iso.date();
 const text = z.string().trim().min(1).max(60);
 const count = z.number().int().min(0).max(40);
+const base = { date, subject: text };
+const page = z.number().int().positive();
+const daySchema = z.union([
+  z.strictObject({ ...base, type: z.literal('free').optional(), task: z.string().trim().min(1).max(140) }),
+  z.strictObject({ ...base, type: z.literal('topic'), topicId: text, task: z.string().min(1).max(300) }),
+  z.strictObject({ ...base, type: z.literal('book'), userBookId: text, fromPage: page, toPage: page,
+    task: z.string().min(1).max(320) }).refine(d => d.fromPage <= d.toPage),
+]);
 const schema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('plan'),
-    days: z.array(z.strictObject({ date, subject: text, task: z.string().trim().min(1).max(140) })).min(1).max(7),
+    days: z.array(daySchema).min(1).max(7),
   }),
   z.strictObject({
     kind: z.literal('exam'), date, name: text, track: z.enum(['tyt', 'sayisal', 'ea', 'sozel']),
@@ -24,8 +33,13 @@ const schema = z.discriminatedUnion('kind', [
 export function parseDraft(raw: string) {
   if (raw.length > 12000) throw new Error('Taslak çok uzun.');
   let data: unknown;
-  try { data = JSON.parse(raw.trim().replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\x60{3}$/, '')); }
-  catch { throw new Error('Gemini yanıtındaki JSON taslağını eksiksiz yapıştır.'); }
+  try {
+    if (raw.startsWith('v2.')) {
+      const bytes = atob(raw.slice(3).replace(/-/g,'+').replace(/_/g,'/'));
+      raw = new TextDecoder().decode(Uint8Array.from(bytes, c => c.charCodeAt(0)));
+    }
+    data = JSON.parse(raw.trim().replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\x60{3}$/, '')); }
+  catch { throw new Error('Taslak okunamadı. Gemini’den yeni bir önizleme bağlantısı iste.'); }
   const result = schema.safeParse(data);
   if (!result.success) throw new Error('Taslak biçimi veya tarih geçersiz. Zirve becerisini kullanarak yeniden oluştur.');
   const draft = result.data;
@@ -41,7 +55,7 @@ export function parseDraft(raw: string) {
     for (const { seedKey, questionCount } of expected) {
       const row = draft.rows.find(r => r.subject === seedKey);
       if (!row || row.correct + row.wrong + row.blank !== questionCount) {
-        throw new Error(seedKey + ' için ' + questionCount + ' soru gerekiyor.');
+        throw new Error(studyLabel(seedKey) + ' için ' + questionCount + ' soru gerekiyor.');
       }
     }
   }
@@ -58,7 +72,7 @@ export async function saveDraft(db: KoclukDB, draft: ReturnType<typeof parseDraf
       const subjects = await db.subjects.toArray();
       const results = draft.rows.map(({ subject, ...counts }) => {
         const match = subjects.find(s => !s.deletedAt && s.seedKey === subject);
-        if (!match) throw new Error('Ders bulunamadı. ' + subject);
+        if (!match) throw new Error('Ders bulunamadı. ' + studyLabel(subject));
         return { subjectId: match.id, ...counts };
       });
       verify();
@@ -67,7 +81,7 @@ export async function saveDraft(db: KoclukDB, draft: ReturnType<typeof parseDraf
     });
   }
   return db.transaction('rw', [db.scheduleWeeks, db.scheduleRows, db.scheduleTasks,
-    db.userBooks, db.catalogBooks, db.topics, db.syncQueue], async () => {
+    db.userBooks, db.catalogBooks, db.topics, db.subjects, db.syncQueue], async () => {
     for (const day of draft.days) {
       verify();
       const d = parseISO(day.date);
@@ -79,7 +93,20 @@ export async function saveDraft(db: KoclukDB, draft: ReturnType<typeof parseDraf
         throw new Error(day.date + ' için ' + day.subject + ' satırı dolu. Taslağı düzenle.');
       }
       verify();
-      await addTask({ weekId: week.week.id, rowId: row.id, dayIndex, type: 'free', title: day.task });
+      const cell = { weekId: week.week.id, rowId: row.id, dayIndex };
+      if (day.type === 'topic') {
+        const topic = await db.topics.get(day.topicId);
+        const subject = topic && await db.subjects.get(topic.subjectId);
+        if (!topic || topic.deletedAt || !subject || subject.deletedAt || studyLabel(subject.seedKey) !== day.subject ||
+            day.task !== topic.name + ' tekrarı') throw new Error('Konu eşleşmedi. Eşitleyip yeni taslak iste.');
+        await addTask({ ...cell, type: 'topic', topicId: day.topicId });
+      } else if (day.type === 'book') {
+        const shelf = await db.userBooks.get(day.userBookId);
+        const book = shelf && await db.catalogBooks.get(shelf.bookId);
+        if (!book || shelf?.status !== 'active' || day.task !== book.title + ' · s. ' + day.fromPage + '–' + day.toPage)
+          throw new Error('Kitap eşleşmedi. Eşitleyip yeni taslak iste.');
+        await addTask({ ...cell, type: 'book', userBookId: day.userBookId, fromPage: day.fromPage, toPage: day.toPage });
+      } else await addTask({ ...cell, type: 'free', title: day.task });
     }
   });
 }
@@ -90,11 +117,16 @@ export async function studySummary(db: KoclukDB) {
   const rows = await db.examResults.where('examId').anyOf(exams.map(e => e.id)).toArray();
   const lines = exams.map((exam, i) => {
     const values = rows.filter(r => !r.deletedAt && r.examId === exam.id).map(r => {
+      if (exam.kind === 'branch') {
+        const branch = exam.branch && getBranchExam(exam.branch);
+        return branch && branch.key === r.subjectId
+          ? branchDisplayLabel(branch) + ' ' + r.correct + '/' + r.wrong + '/' + r.blank : '';
+      }
       const key = subjects.find(s => s.id === r.subjectId)?.seedKey;
       if (!key || !/^(tyt|ayt)-[a-z0-9-]+$/.test(key)) return '';
       return studyLabel(key) + ' ' + r.correct + '/' + r.wrong + '/' + r.blank;
     }).filter(Boolean);
-    return values.length ? (i + 1) + '. ' + exam.type + (exam.kind === 'branch' ? ' branş' : '') + ' — ' + values.join(', ') : '';
+    return values.length ? (i + 1) + '. ' + (exam.kind === 'branch' ? 'Branş' : exam.type) + ' — ' + values.join(', ') : '';
   }).filter(Boolean);
   if (!lines.length) throw new Error('Özet için kayıtlı deneme sonucu bulunamadı.');
   return [`Bu özette ${lines.length} deneme var. Yalnız bunları yorumla (en yeniden eskiye, doğru/yanlış/boş).`, ...lines].join('\n');

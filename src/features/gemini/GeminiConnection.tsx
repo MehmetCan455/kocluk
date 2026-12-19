@@ -3,7 +3,7 @@ import { useAuth } from '@/app/AuthProvider';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 
-type Status = { connected: boolean; canAdd: boolean };
+type Status = { connected: boolean; canAdd: boolean; resources?: boolean };
 
 export function GeminiConnection() {
   const { csrfToken } = useAuth();
@@ -41,6 +41,7 @@ export function GeminiConnection() {
     }}>MCP adresini kopyala</Button>
     {state?.connected && <>
       <p>{state.canAdd ? 'Okuma ve görev ekleme izni var.' : 'Yalnızca okuma izni var.'}</p>
+      <p>{state.resources ? 'Kaynak paylaşımı açık.' : 'Kitap ve konu görevleri için Gemini’den yeniden bağlanıp görev ve kaynak izinlerini seç.'}</p>
       <Button variant="secondary" disabled={busy} onClick={() => void disconnect()}>Tüm Gemini bağlantılarını kaldır</Button>
     </>}
     {notice && <p role="status">{notice}</p>}

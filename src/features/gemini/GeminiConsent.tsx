@@ -10,6 +10,7 @@ export function GeminiConsent() {
   const { user, csrfToken, status } = useAuth();
   const [params] = useSearchParams();
   const [canAdd, setCanAdd] = useState(false);
+  const [resources, setResources] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const callback = params.get('redirect_uri') ?? '';
@@ -18,7 +19,7 @@ export function GeminiConsent() {
     setBusy(true);
     try {
       const { redirect } = await api.post<{redirect: string}>('/api/mcp/consent',
-        { ...Object.fromEntries(params), canAdd, allow }, csrfToken);
+        { ...Object.fromEntries(params), canAdd, resources: canAdd && resources, allow }, csrfToken);
       const url = new URL(redirect);
       if (url.protocol !== 'https:' || url.origin + url.pathname !== callback ||
         !/^oauth-redirect(?:-sandbox|-test)?\.googleusercontent\.com$/.test(url.hostname)) throw new Error();
@@ -46,6 +47,13 @@ export function GeminiConsent() {
             <span className="block text-sm text-muted">İsteğe bağlı. Eklenen görevler ayrıca Zirve onayı beklemez. Mevcut kayıtlar değiştirilemez veya silinemez.</span>
           </span>
         </label>
+        {canAdd && <label className="flex items-start gap-3 rounded-xl border border-line p-3">
+          <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={resources} disabled={busy}
+            onChange={e => setResources(e.target.checked)} />
+          <span>Kitap ve konu görevleri için kaynaklarımı paylaş.
+            <span className="block text-sm text-muted">Gemini, eşitlenen konu adlarını, aktif kitaplarımı, sayfa sayılarını ve son beş branş denememi ayrıca okuyabilir. Fotoğraflar ve notlar paylaşılmaz.</span>
+          </span>
+        </label>}
         <p className="text-sm text-muted">İzni Ayarlar → Hesap → Gemini ile çalış bölümünden kaldırabilirsin. Son kullanımdan itibaren 30 gün geçerlidir.</p>
         <details className="text-xs text-muted break-all"><summary>Bağlantı hedefi</summary>{callback}</details>
         {status !== 'signedIn' || !csrfToken ? <p>Bağlantı için çevrimiçi olmalısın. <Link to="/">Zirve’ye dön</Link></p> :

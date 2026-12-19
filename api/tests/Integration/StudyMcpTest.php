@@ -46,7 +46,7 @@ final class StudyMcpTest extends ApiTestCase
             if ($name !== 'zirve_net') {
                 self::assertFalse($output['saved']);
                 self::assertStringStartsWith(self::ORIGIN . '/#/ayarlar?zirve=', $output['review']);
-                $draft = Json::decode(rawurldecode(explode('=', $output['review'], 2)[1]));
+                $draft = Json::decode(base64_decode(strtr(explode('v2.', $output['review'], 2)[1], '-_', '+/')));
                 self::assertSame(['kind'=>$name === 'zirve_plan' ? 'plan' : 'exam'] + $arguments, $draft);
             }
         }
@@ -61,7 +61,7 @@ final class StudyMcpTest extends ApiTestCase
         $plan = fn($args) => $this->payload($this->send('tools/call',['name'=>'zirve_plan','arguments'=>$args]))['result'];
         self::assertTrue($plan(compact('days'))['isError']);
         $preview = Json::decode($plan(['days'=>$days,'singleDay'=>true])['content'][0]['text']);
-        $draft = Json::decode(rawurldecode(explode('=', $preview['review'], 2)[1]));
+        $draft = Json::decode(base64_decode(strtr(explode('v2.', $preview['review'], 2)[1], '-_', '+/')));
         self::assertArrayNotHasKey('singleDay',$draft);
         self::assertSame('AYT Coğrafya-1',$draft['days'][1]['subject']);
         $days[0]['task'] = str_repeat('Uzun ',10);

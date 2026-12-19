@@ -5,7 +5,7 @@
 ## Tek adresle bağlanma
 
 1. Sunucu dağıtıldıktan sonra Gemini web → Özelleştir → Bağlayıcılar → + Özel bölümüne `https://zirveacademy.com/mcp` yaz. Gelişmiş ayarları boş bırak. Zirve giriş ekranında alan adını kontrol et.
-2. Son beş eşitlenmiş denemenin ders sonuçlarını ve istenen haftalardaki görevleri Google ile paylaşmayı kabul ediyorsan bağla. Doğrudan görev eklemek için ayrıca kutuyu işaretle. Bu izni verirsen eklenen görevler ikinci bir onay beklemez.
+2. Son beş eşitlenmiş denemenin ders sonuçlarını ve istenen haftalardaki görevleri Google ile paylaşmayı kabul ediyorsan bağla. Doğrudan görev eklemek için ayrıca kutuyu işaretle. Bu izni verirsen eklenen görevler ikinci bir onay beklemez. İsteğe bağlı ikinci kutu ile konu adlarını, aktif kitaplarını, sayfa sayılarını ve ayrıca son beş branş denemeni paylaşabilirsin. Eski bağlantılarda bu özellik için yeniden izin gerekir.
 3. “Zirve’deki son denemelerimi incele, bu haftanın boş günlerine göre bir program öner.” Otomatik seçilmezse @ ile Zirve’yi seç. Becerileri yüklemek isteğe bağlıdır.
 4. Ayarlar → Hesap → Gemini ile çalış → Tüm Gemini bağlantılarını kaldır ile erişimi kapatabilirsin. Gemini’deki bağlayıcıyı ayrıca kaldır. Google’daki konuşma geçmişi Zirve’den silinmez.
 
@@ -15,6 +15,12 @@
 2. Deneme analizi için son beş denemeyi özetle, metni incele ve yalnızca paylaşacağın satırları Gemini’ye kopyala. Özet ad, not, tarih, fotoğraf veya hesap kimliği içermez. Sonuç görsellerinde kişisel alanları kırp.
 3. “Son denemelerime göre gelecek pazartesiden itibaren beş gün, günde 45 dakika çalışacağım. Zirve program taslağı çıkar.” veya “Bu AYT sayısal sonuçlarını Zirve deneme taslağına çevir.” diye sor.
 4. Taslağı kopyalayıp aynı ekrana yapıştır. Tarihleri, dersleri ve açık hesabı kontrol et. Onayla ve kaydet düğmesi mevcut kayıt akışını kullanır. Aynı isim ve tarihte deneme veya aynı ders satırında dolu gün varsa işlemi durdurur. Taslak bağlantısı tarayıcı geçmişinde görünebilir. Başkalarıyla paylaşma.
+
+## Görev kaynakları
+
+Kaynak izniyle zirve_kaynaklar aracına ders adını gönder. Konu tekrarı için topic ve topicId, kitap için book, userBookId, fromPage ve toPage, diğer görevler için free ve task kullanılır. Konu ve kitap anahtarları kullanıcıya özeldir. Yanlışlar ekranındaki konu dağılımı yalnızca cihazda hesaplanır.
+
+Paylaşılan kitaplar eşitlenmez. Katalog güncellendiğinde node scripts/study-books.mjs ile api/src/study-books.json dosyasını da üret. Mevcut can_add alanı 0 okuma, 1 görev ekleme, 2 görev ekleme ve kaynaklar anlamına gelir.
 
 ## Sunucu ve doğrulama
 

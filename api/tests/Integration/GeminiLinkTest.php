@@ -22,7 +22,7 @@ final class GeminiLinkTest extends ApiTestCase
             'params'=>['name'=>$name,'arguments'=>(object)$args]],['Authorization'=>'Bearer '.$token]));
     }
 
-    private function link(bool $canAdd, string $email): array
+    private function link(bool $canAdd, string $email, bool $resources=false): array
     {
         $account = $this->register(['email'=>$email]);
         $csrf = ['X-CSRF-Token'=>$this->csrf($account)];
@@ -39,7 +39,7 @@ final class GeminiLinkTest extends ApiTestCase
         self::assertStringStartsWith(self::ORIGIN.'/#/gemini-bagla?', $start->header('Location'));
         self::assertSame(403,$this->post('/api/mcp/consent',$q,[],$jar)->status());
         self::assertSame(400,$this->post('/api/mcp/consent',['redirect_uri'=>$callback.'2']+$q,$csrf,$jar)->status());
-        $ok = $this->post('/api/mcp/consent',$q+['allow'=>true,'canAdd'=>$canAdd],$csrf,$jar);
+        $ok = $this->post('/api/mcp/consent',$q+['allow'=>true,'canAdd'=>$canAdd,'resources'=>$resources],$csrf,$jar);
         parse_str(parse_url($this->payload($ok)['redirect'],PHP_URL_QUERY),$reply);
         self::assertSame($q['state'],$reply['state']);
         $credentials = ['client_id'=>$client['client_id'],'client_secret'=>$client['client_secret']];
@@ -60,6 +60,53 @@ final class GeminiLinkTest extends ApiTestCase
         }
         self::assertSame(400,$this->post('/api/mcp/register',['redirect_uris'=>['https://example.org/r/test']])->status());
         self::assertSame(400,$this->post('/api/mcp/register',['redirect_uris'=>['https://oauth-redirect.googleusercontent.com/r/..']])->status());
+    }
+
+    public function test_branch_result_and_native_task_resources_are_scoped(): void
+    {
+        [$credentials] = $this->link(true,'native@example.org',true);
+        [$legacy] = $this->link(true,'legacy@example.org');
+        [$second] = $this->link(true,'second@example.org',true);
+        $token = $credentials['access_token'];
+        $user = $this->userRow('native@example.org')['id'];
+        $db = TestDatabase::database();
+        $db->execute("INSERT INTO exams (user_id,id,type,kind,branch,name,date,note,created_at,updated_at)
+            VALUES (?, 'e','TYT','branch','tyt-turkce','private','2027-01-10','private',NOW(),NOW())",[$user]);
+        $db->execute("INSERT INTO exam_results (user_id,id,exam_id,subject_id,correct,wrong,blank,net,updated_at)
+            VALUES (?, 'r','e','tyt-turkce',34,4,2,33,NOW())",[$user]);
+        $exams = json_decode($this->rpc($token,'zirve_son_denemeler',['kind'=>'branch'])['result']['content'][0]['text'],true);
+        self::assertSame('TYT Türkçe',$exams['exams'][0]['results'][0]['subject']);
+        self::assertSame(33,$exams['exams'][0]['recordedNet']);
+        $db->execute("INSERT INTO subjects (user_id,id,seed_key,exam,name,slug,icon,updated_at)
+            VALUES (?, 's','tyt-matematik','TYT','Matematik','matematik','',NOW())",[$user]);
+        $db->execute("INSERT INTO topics (user_id,id,subject_id,name,created_at,updated_at)
+            VALUES (?, 't','s','Kümeler',NOW(),NOW())",[$user]);
+        $db->execute("INSERT INTO user_books (user_id,id,book_id,total_pages_override,note,created_at,updated_at)
+            VALUES (?, 'b','65ade09c-5573-59b3-b43d-d7a6536c2e25',80,'private',NOW(),NOW())",[$user]);
+        $args = ['subject'=>'TYT Matematik'];
+        self::assertSame(-32602,$this->rpc($legacy['access_token'],'zirve_kaynaklar',$args)['error']['code']);
+        $list = $this->rpc($token,'zirve_kaynaklar',$args)['result']['content'][0]['text'];
+        self::assertStringContainsString('Kümeler',$list);
+        self::assertStringContainsString('Bilgi Sarmal',$list);
+        self::assertStringNotContainsString('private',$list);
+        $days = [
+            $args+['type'=>'topic','date'=>'2027-01-09','topicId'=>'t'],
+            $args+['type'=>'book','date'=>'2027-01-10','userBookId'=>'b','fromPage'=>74,'toPage'=>81],
+        ];
+        self::assertTrue($this->rpc($token,'zirve_gorev_ekle',compact('days'))['result']['isError']);
+        self::assertSame(0,$this->countRows('schedule_tasks'));
+        $days[1]['toPage']=80;
+        self::assertTrue($this->rpc($second['access_token'],'zirve_gorev_ekle',compact('days'))['result']['isError']);
+        self::assertTrue($this->rpc($second['access_token'],'zirve_plan',['days'=>[$days[1]]])['result']['isError']);
+        $draft = json_decode($this->rpc($token,'zirve_plan',compact('days'))['result']['content'][0]['text'],true);
+        self::assertFalse($draft['saved']);
+        self::assertStringContainsString('zirve=v2.', $draft['review']);
+        $this->rpc($token,'zirve_gorev_ekle',compact('days'));
+        $tasks = $db->fetchAll('SELECT type,topic_id,user_book_id,to_page FROM schedule_tasks ORDER BY day_index');
+        self::assertSame(['topic','book'], array_column($tasks,'type'));
+        self::assertSame('t',$tasks[0]['topic_id']);
+        self::assertSame('b',$tasks[1]['user_book_id']);
+        self::assertSame(80,(int)$tasks[1]['to_page']);
     }
 
     public function test_four_records_and_short_distributed_tasks(): void

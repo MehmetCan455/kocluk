@@ -51,3 +51,34 @@ test('exam import recomputes nets, refuses duplicates and exports only counts', 
   expect(summary).toContain('AYT Fizik 12/1/1');
   expect(summary).not.toMatch(/private|Gizli|2026/);
 });
+
+test('branch summaries use the branch key without a subject join', async () => {
+  const db = getActiveDb();
+  await db.exams.put({id:'e',name:'private',kind:'branch',branch:'tyt-turkce',type:'TYT',date:'2027-01-01',createdAt:'2027-01-01',note:''});
+  await db.examResults.put({id:'r',examId:'e',subjectId:'tyt-turkce',correct:34,wrong:4,blank:2,net:33});
+  expect(await studySummary(db)).toContain('TYT · Türkçe 34/4/2');
+});
+
+test('v2 preview stores topic and book references without exposing the payload', async () => {
+  const db = getActiveDb();
+  const createdAt = '2027-01-01', updatedAt = createdAt;
+  await db.subjects.put({id:'s',name:'Matematik',seedKey:'tyt-matematik',exam:'TYT',slug:'matematik',icon:'',order:0});
+  await db.topics.put({id:'t',subjectId:'s',name:'Kümeler',order:0,isCustom:false,createdAt});
+  await db.catalogBooks.put({id:'c',title:'Soru Bankası',totalPages:80,createdAt,updatedAt});
+  await db.userBooks.put({id:'b',bookId:'c',status:'active',createdAt,updatedAt});
+  const raw = JSON.stringify({kind:'plan',days:[
+    {subject:'TYT Matematik',date:'2027-01-09',task:'Kümeler tekrarı',type:'topic',topicId:'t'},
+    {subject:'TYT Matematik',date:'2027-01-10',task:'Soru Bankası · s. 10–15',type:'book',userBookId:'b',fromPage:10,toPage:15},
+  ]});
+  const encoded='v2.'+btoa(String.fromCharCode(...new TextEncoder().encode(raw))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  render(<GeminiPanel incoming={encoded} close={() => {}} />);
+  expect(screen.queryByLabelText('Gemini taslağı')).toBeNull();
+  expect(screen.getByText('Soru bankası')).toBeTruthy();
+  fireEvent.click(screen.getByText('Onayla ve kaydet'));
+  await screen.findByText('Görevler programına eklendi.');
+  const tasks = (await getWeek('2027-01-04'))?.tasks;
+  expect(tasks).toEqual(expect.arrayContaining([
+    expect.objectContaining({type:'topic',topicId:'t'}),
+    expect.objectContaining({type:'book',userBookId:'b',fromPage:10,toPage:15}),
+  ]));
+});

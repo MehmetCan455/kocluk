@@ -7,7 +7,7 @@ const PHOTO_FIXTURE = fileURLToPath(new URL('./fixtures/photo.png', import.meta.
 
 async function uploadPhoto(
   page: import('@playwright/test').Page,
-  options: { examType: 'TYT' | 'AYT'; subject: string; note: string },
+  options: { examType: 'TYT' | 'AYT'; subject: string; note: string; tag?: boolean },
 ): Promise<void> {
   await page.getByRole('button', { name: 'Fotoğraf ekle', exact: true }).click();
   await page.getByLabel('Galeriden seç').setInputFiles(PHOTO_FIXTURE);
@@ -17,6 +17,11 @@ async function uploadPhoto(
   await page
     .getByRole('combobox', { name: 'Ders', exact: true })
     .selectOption({ label: options.subject });
+  if (options.tag) {
+    const topic = page.getByRole('combobox',{name:'Konu', exact:true});
+    await expect(topic.locator('option').nth(1)).toBeAttached();
+    await topic.selectOption({index:1});
+  }
   await page.getByLabel('photo.png doğru şık').selectOption('A');
   await page
     .getByRole('textbox', { name: 'Not', exact: true })
@@ -91,4 +96,15 @@ test('fotoğraf yüklenir, filtre sonucu değiştirir ve rastgele test tamamlan�
   expect(path).toBeTruthy();
   const bytes = await readFile(path!);
   expect(bytes.subarray(0, 4).toString('latin1')).toBe('%PDF');
+});
+
+test('yanlış konu sıralaması etiketli soruları filtreler', async ({page}) => {
+  await completeOnboarding(page, TEST_NAME, 'Tümü');
+  await page.getByRole('link',{name:'Yanlışlar',exact:true}).click();
+  await uploadPhoto(page,{examType:'TYT',subject:'Matematik',note:'Birinci soru',tag:true});
+  await uploadPhoto(page,{examType:'TYT',subject:'Matematik',note:'İkinci soru'});
+  await expect(page.getByText(/1 fotoğrafta geçerli konu etiketi yok/)).toBeVisible();
+  await page.getByRole('button',{name:/1 yanlış.*TYT Matematik/}).click();
+  await expect(page.getByRole('button',{name:/Birinci soru/})).toBeVisible();
+  await expect(page.getByRole('button',{name:/İkinci soru/})).toHaveCount(0);
 });

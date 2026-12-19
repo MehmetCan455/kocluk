@@ -22,10 +22,13 @@ test('Gemini permission screen keeps task creation opt-in and sends explicit con
   const opt = page.getByRole('checkbox');
   await expect(opt).not.toBeChecked();
   await opt.check();
+  const resources = page.getByRole('checkbox',{name:/Kitap ve konu/});
+  await expect(resources).not.toBeChecked();
+  await resources.check();
   const posted = page.waitForRequest('**/api/mcp/consent');
   await page.getByRole('button',{name:'İzin ver ve bağla'}).click();
   const req = await posted;
-  expect(req.postDataJSON()).toMatchObject({state:'state123',canAdd:true,allow:true});
+  expect(req.postDataJSON()).toMatchObject({state:'state123',canAdd:true,resources:true,allow:true});
   expect(req.headers()['x-csrf-token']).toBeTruthy();
   await expect(page).toHaveURL(callback+'?code=test&state=state123');
 });
@@ -35,6 +38,7 @@ test('Zirve skills and review links work without a Gemini API key', async ({ pag
   const draft = { kind: 'plan', days: [{date:'2027-01-05',subject:'Fizik',task:'Çözüm & hız + %'}] };
   await page.goto('/#/ayarlar?zirve=' + encodeURIComponent(JSON.stringify(draft)));
   await expect(page.getByText('Önizleme · Henüz kaydedilmedi')).toBeVisible();
+  await expect(page.getByLabel('Gemini taslağı')).toHaveCount(0);
   await expect(page.locator('p').filter({hasText:'Çözüm & hız + %'})).toBeVisible();
   await page.getByText('Onayla ve kaydet').click();
   await expect(page.getByText('Görevler programına eklendi.')).toBeVisible();

@@ -171,7 +171,8 @@ function backupAssertDirectoryPath(string $path, string $label): string
         throw new InvalidArgumentException($label . ' boş olamaz.');
     }
 
-    if ($path[0] !== '/') {
+    $drivePath = PHP_OS_FAMILY === 'Windows' && preg_match('#^[A-Za-z]:/#', $path) === 1;
+    if ($path[0] !== '/' && !$drivePath) {
         throw new InvalidArgumentException($label . ' mutlak bir yol olmalı: ' . $path);
     }
 

@@ -100,7 +100,7 @@ final class BackupTest extends TestCase
             'PERSISTENT generated kolon INSERT listesine girmemeli.',
         );
 
-        self::assertSame(0600, fileperms($files[0]) & 0777);
+        self::assertBackupPermissions($files[0]);
         self::assertSame([], glob($this->backupDirectory . '/.kocluk-*') ?: []);
     }
 
@@ -146,7 +146,7 @@ final class BackupTest extends TestCase
 
         $weeklyFiles = glob($weeklyDirectory . '/kocluk-week-*.sql.gz') ?: [];
         self::assertCount(1, $weeklyFiles);
-        self::assertSame(0600, fileperms($weeklyFiles[0]) & 0777);
+        self::assertBackupPermissions($weeklyFiles[0]);
     }
 
     public function test_keep_days_above_fourteen_is_rejected(): void
@@ -205,7 +205,17 @@ final class BackupTest extends TestCase
 
         $offsiteFiles = glob($offsite . '/kocluk-*.sql.gz') ?: [];
         self::assertCount(1, $offsiteFiles);
-        self::assertSame(0600, fileperms($offsiteFiles[0]) & 0777);
+        self::assertBackupPermissions($offsiteFiles[0]);
+    }
+
+    private static function assertBackupPermissions(string $path): void
+    {
+        // Windows fileperms() cannot represent NTFS ACLs. Linux CI verifies the exact mode.
+        self::assertTrue(is_readable($path));
+        self::assertTrue(is_writable($path));
+        if (PHP_OS_FAMILY !== 'Windows') {
+            self::assertSame(0600, fileperms($path) & 0777);
+        }
     }
 
     public function test_mysqldump_branch_is_used_when_a_binary_is_available(): void

@@ -86,7 +86,7 @@ final class VapidTest extends TestCase
         self::assertSame(
             1,
             openssl_verify(
-                $jwt,
+                $h . '.' . $p,
                 self::rawToDer($raw),
                 $this->publicKeyPem,
                 OPENSSL_ALGO_SHA256,

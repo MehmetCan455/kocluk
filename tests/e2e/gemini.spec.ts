@@ -62,3 +62,17 @@ test('Zirve skills and review links work without a Gemini API key', async ({ pag
   await expect(page.getByLabel('Paylaşılacak deneme özeti')).toHaveValue(/AYT Fizik 12\/1\/1/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('ChatGPT review accepts 200 tasks including Endokrin sistemi with a stale topic ID', async ({page}) => {
+  await completeOnboarding(page);
+  const days = Array.from({length:199}, (_,i) => ({
+    date: new Date(Date.UTC(2027,0,4 + Math.floor(i/10))).toISOString().slice(0,10),
+    subject: 'Ders ' + i%10, task: '20 soru çöz',
+  }));
+  const topic = {date:'2027-01-04', subject:'AYT Biyoloji', type:'topic', topicId:'old-id', task:'Endokrin sistemi tekrarı'};
+  const draft = JSON.stringify({kind:'plan', days:[...days,topic]});
+  await page.goto('/#/ayarlar?zirve=v2.' + Buffer.from(draft).toString('base64url'));
+  await expect(page.getByText('Çalışma programı · 200 görev')).toBeVisible();
+  await page.getByText('Onayla ve kaydet').click();
+  await expect(page.getByText('Görevler programına eklendi.')).toBeVisible({timeout:15000});
+});

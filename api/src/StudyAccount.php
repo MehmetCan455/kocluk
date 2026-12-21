@@ -92,12 +92,13 @@ final class StudyAccount
         if ($type === 'free') return ['type'=>'free','title'=>$day->task];
         if (!$this->resources) throw new \DomainException('Kaynak erişimi için yeniden izin ver.');
         if ($type === 'topic') {
-            $topic = $this->db->fetchOne('SELECT t.name,s.seed_key FROM topics t
+            $topic = $this->db->fetchOne('SELECT t.id,t.name,s.seed_key FROM topics t
                 JOIN subjects s ON t.user_id=s.user_id AND t.subject_id=s.id
                 WHERE t.user_id=? AND t.id=? AND t.deleted_at IS NULL AND s.deleted_at IS NULL',[$this->user,$day->topicId]);
             if (!$topic || StudyCoach::subject($topic['seed_key']) !== $day->subject) {
                 throw new \DomainException('Bu derste konu bulunamadı. Kaynakları yenile.');
             }
+            $day->topicId = $topic['id'];
             $day->task = $topic['name'].' tekrarı';
             return ['type'=>'topic','topicId'=>$day->topicId];
         }
@@ -125,7 +126,7 @@ final class StudyAccount
             WHERE t.user_id=? AND w.deleted_at IS NULL AND r.deleted_at IS NULL AND t.deleted_at IS NULL
             AND w.week_start BETWEEN SUBDATE(?,6) AND ADDDATE(?,6)
             AND ADDDATE(w.week_start,t.day_index-1) BETWEEN ? AND ADDDATE(?,6)
-            ORDER BY date,r.sort_order LIMIT 101', [$this->user,$start,$start,$start,$start]);
+            ORDER BY date,r.sort_order LIMIT 201', [$this->user,$start,$start,$start,$start]);
         $books = $this->resources ? $this->books() : [];
         foreach ($tasks as &$task) {
             if (!$this->studyActions) unset($task['taskId']);
@@ -145,7 +146,7 @@ final class StudyAccount
             $day = $date->modify("+$i days")->format('Y-m-d');
             $calendar[] = ['date'=>$day,'day'=>self::weekday($day),'taskCount'=>$loads[$day] ?? 0];
         }
-        return ['calendar'=>count($tasks)>100 ? null : $calendar, 'tasks'=>array_slice($tasks,0,100),'truncated'=>count($tasks)>100];
+        return ['calendar'=>count($tasks)>200 ? null : $calendar, 'tasks'=>array_slice($tasks,0,200),'truncated'=>count($tasks)>200];
     }
 
     // Same UUIDv5 as deterministicId(WEEK_NAMESPACE, "local:" + weekStart) on the device.

@@ -82,3 +82,32 @@ test('v2 preview stores topic and book references without exposing the payload',
     expect.objectContaining({type:'book',userBookId:'b',fromPage:10,toPage:15}),
   ]));
 });
+
+test('200 tasks survive a long preview and save across weeks, 201 is rejected', async () => {
+  const days = Array.from({length:200}, (_,i) => ({
+    date: new Date(Date.UTC(2027,0,4 + Math.floor(i/10))).toISOString().slice(0,10),
+    subject: 'Ders ' + i%10, task: '20 soru çöz',
+  }));
+  const raw = JSON.stringify({kind:'plan', days});
+  const encoded = 'v2.' + btoa(String.fromCharCode(...new TextEncoder().encode(raw)));
+  expect(encoded.length).toBeGreaterThan(12000);
+  expect(() => parseDraft(JSON.stringify({kind:'plan',days:[...days,days[0]]}))).toThrow();
+  await saveDraft(getActiveDb(), parseDraft(encoded));
+  expect(await getActiveDb().scheduleTasks.count()).toBe(200);
+}, 20000);
+
+test('Endokrin sistemi tekrarı resolves only to a verified AYT Biyoloji topic', async () => {
+  const db = getActiveDb();
+  await db.subjects.put({id:'bio',name:'Biyoloji',seedKey:'ayt-biyoloji',exam:'AYT',slug:'biyoloji',icon:'',order:0});
+  const topic = {id:'endo',subjectId:'bio',name:'Endokrin Sistem',order:0,isCustom:false,createdAt:'2027-01-01'};
+  await db.topics.put(topic);
+  const save = (topicId:string, date:string, subject='AYT Biyoloji', task='Endokrin sistemi tekrarı') =>
+    saveDraft(db, parseDraft(JSON.stringify({kind:'plan',days:[{type:'topic',subject,date,task,topicId}]})));
+  await expect(save('endo','2027-01-04','TYT Biyoloji')).rejects.toThrow('doğrulanamadı');
+  await expect(save('endo','2027-01-04','AYT Biyoloji','Sinir Sistemi tekrarı')).rejects.toThrow('doğrulanamadı');
+  await save('endo','2027-01-04');
+  await save('old-id','2027-01-05');
+  await db.topics.put({...topic,id:'duplicate',isCustom:true});
+  await expect(save('old-id','2027-01-06')).rejects.toThrow('doğrulanamadı');
+  expect((await db.scheduleTasks.toArray()).map(t => t.topicId)).toEqual(['endo','endo']);
+});

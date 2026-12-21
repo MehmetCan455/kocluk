@@ -8,6 +8,7 @@ import { addRow, addTask, getOrCreateWeek } from '@/db/scheduleRepository';
 import { weekStartOf } from '@/domain/schedule';
 import { getExamSubjectConfig } from '@/features/exams/examConfig';
 
+export const MAX_DRAFT_LENGTH = 512 * 1024;
 const date = z.iso.date();
 const text = z.string().trim().min(1).max(60);
 const count = z.number().int().min(0).max(40);
@@ -22,7 +23,7 @@ const daySchema = z.union([
 const schema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('plan'),
-    days: z.array(daySchema).min(1).max(7),
+    days: z.array(daySchema).min(1).max(200),
   }),
   z.strictObject({
     kind: z.literal('exam'), date, name: text, track: z.enum(['tyt', 'sayisal', 'ea', 'sozel']),
@@ -31,7 +32,7 @@ const schema = z.discriminatedUnion('kind', [
 ]);
 
 export function parseDraft(raw: string) {
-  if (raw.length > 12000) throw new Error('Taslak çok uzun.');
+  if (raw.length > MAX_DRAFT_LENGTH) throw new Error('Taslak çok uzun.');
   let data: unknown;
   try {
     if (raw.startsWith('v2.')) {
@@ -60,6 +61,28 @@ export function parseDraft(raw: string) {
     }
   }
   return draft;
+}
+
+function topicKey(value: string) {
+  return value.normalize('NFC').toLocaleLowerCase('tr-TR').trim().replace(/\s+/g, ' ')
+    .replace(/ı/g, 'i').replace(/ (?:konu )?tekrari?$/, '').replace(/ sistemi$/, ' sistem');
+}
+
+async function resolveTopic(db: KoclukDB, day: { subject: string; topicId: string; task: string }) {
+  const topic = await db.topics.get(day.topicId);
+  const key = topicKey(day.task);
+  if (topic) {
+    const subject = await db.subjects.get(topic.subjectId);
+    if (!topic.deletedAt && subject && !subject.deletedAt && studyLabel(subject.seedKey) === day.subject &&
+        topicKey(topic.name) === key) return topic.id;
+  } else {
+    // An older preview can refer to a different local seed ID. Never guess between matches.
+    const ids = new Set((await db.subjects.toArray())
+      .filter(s => !s.deletedAt && studyLabel(s.seedKey) === day.subject).map(s => s.id));
+    const matches = await db.topics.filter(t => !t.deletedAt && ids.has(t.subjectId) && topicKey(t.name) === key).toArray();
+    if (matches.length === 1) return matches[0].id;
+  }
+  throw new Error(day.subject + ' · ' + day.task + ' için konu doğrulanamadı. Asistandan Zirve kaynaklarını kontrol etmesini iste.');
 }
 
 export async function saveDraft(db: KoclukDB, draft: ReturnType<typeof parseDraft>) {
@@ -95,11 +118,8 @@ export async function saveDraft(db: KoclukDB, draft: ReturnType<typeof parseDraf
       verify();
       const cell = { weekId: week.week.id, rowId: row.id, dayIndex };
       if (day.type === 'topic') {
-        const topic = await db.topics.get(day.topicId);
-        const subject = topic && await db.subjects.get(topic.subjectId);
-        if (!topic || topic.deletedAt || !subject || subject.deletedAt || studyLabel(subject.seedKey) !== day.subject ||
-            day.task !== topic.name + ' tekrarı') throw new Error('Konu eşleşmedi. Eşitleyip yeni taslak iste.');
-        await addTask({ ...cell, type: 'topic', topicId: day.topicId });
+        const topicId = await resolveTopic(db, day);
+        await addTask({ ...cell, type: 'topic', topicId });
       } else if (day.type === 'book') {
         const shelf = await db.userBooks.get(day.userBookId);
         const book = shelf && await db.catalogBooks.get(shelf.bookId);

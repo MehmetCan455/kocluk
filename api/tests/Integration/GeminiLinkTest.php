@@ -236,6 +236,29 @@ final class GeminiLinkTest extends ApiTestCase
         self::assertSame(80,(int)$tasks[1]['to_page']);
     }
 
+    public function test_plan_and_add_two_hundred_tasks_and_reject_overflow(): void
+    {
+        [$credentials] = $this->link(true,'large@example.org',true,true);
+        $token = $credentials['access_token'];
+        $days = [];
+        for ($i=0; $i<200; $i++) {
+            $days[] = ['date'=>sprintf('2027-01-%02d',4 + $i % 7),'subject'=>'Çalışma grubu örnek uzun ders başlığı '.intdiv($i,7),
+                'type'=>'free','task'=>'Çözülemeyen örnekleri gözden geçir',];
+        }
+        foreach (['zirve_plan','zirve_gorev_ekle'] as $tool) {
+            self::assertSame(-32602,$this->rpc($token,$tool,['days'=>[...$days,$days[0]]])['error']['code']);
+        }
+        $preview = json_decode($this->rpc($token,'zirve_plan',compact('days'))['result']['content'][0]['text'],true);
+        self::assertGreaterThan(12000,strlen($preview['review']));
+        self::assertSame(0,$this->countRows('schedule_tasks'));
+        $saved = json_decode($this->rpc($token,'zirve_gorev_ekle',compact('days'))['result']['content'][0]['text'],true);
+        self::assertSame(200,$saved['added']);
+        $week = json_decode($this->rpc($token,'zirve_programim',['start'=>'2027-01-04'])['result']['content'][0]['text'],true);
+        self::assertCount(200,$week['tasks']);
+        self::assertFalse($week['truncated']);
+        self::assertSame(200,array_sum(array_column($week['calendar'],'taskCount')));
+    }
+
     public function test_four_records_and_short_distributed_tasks(): void
     {
         [$tokens] = $this->link(true,'coach@example.org');

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { getActiveDb } from '@/db/db';
-import { parseDraft, saveDraft, studySummary } from './drafts';
+import { MAX_DRAFT_LENGTH, parseDraft, saveDraft, studySummary } from './drafts';
 import { GeminiConnection } from './GeminiConnection';
 
 const dateText = (date: string) => new Date(date + 'T12:00:00').toLocaleDateString('tr-TR', {
@@ -74,7 +74,7 @@ export default function GeminiPanel({ incoming, close, account }: { incoming: st
       {!done && <>
         {!draft && !incoming && <label className="block font-semibold">Gemini taslağı
           <textarea className="mt-2 w-full rounded-xl border border-line bg-canvas p-3 font-mono text-sm font-normal"
-            placeholder="Gemini’den kopyaladığın taslağı yapıştır" rows={3} value={raw} maxLength={12000}
+            placeholder="Gemini’den kopyaladığın taslağı yapıştır" rows={3} value={raw} maxLength={MAX_DRAFT_LENGTH}
             disabled={busy} onChange={e => { setRaw(e.target.value); setMessage(''); }} />
         </label>}
         {error && <p role="alert" className="text-danger">{error}</p>}

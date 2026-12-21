@@ -1,1 +1,0 @@
-import{At as e}from"./index-B7v6EVd7.js";var t=new Map(e.subjects.map(e=>[e.seedKey,e.exam+` `+e.name]));function n(e){return t.get(e)??e}export{n as t};

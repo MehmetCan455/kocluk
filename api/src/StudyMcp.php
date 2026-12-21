@@ -19,7 +19,7 @@ final class StudyMcp
         if (strtolower(trim(explode(';', $request->header('Content-Type') ?? '')[0])) !== 'application/json') {
             return Response::json(['error' => 'application/json required'], 415);
         }
-        if (strlen($request->body()) > 32768) return Response::json(['error' => 'Too large'], 413);
+        if (strlen($request->body()) > 256 * 1024) return Response::json(['error' => 'Too large'], 413);
         $version = $request->header('MCP-Protocol-Version');
         if ($version !== null && !in_array($version, self::VERSIONS, true)) {
             return Response::json(['error' => 'Unsupported protocol version'], 400);
@@ -43,7 +43,7 @@ final class StudyMcp
                 'protocolVersion' => in_array($params->protocolVersion ?? null, self::VERSIONS, true)
                     ? $params->protocolVersion : self::VERSIONS[0],
                 'capabilities' => ['tools' => (object) ['listChanged' => false]],
-                'serverInfo' => ['name' => 'zirve-akademi', 'version' => '1.3.0'],
+                'serverInfo' => ['name' => 'zirve-akademi', 'version' => '1.4.0'],
                 'instructions' => StudyCoach::GUIDE,
             ],
             'ping' => new \stdClass(),
@@ -76,17 +76,17 @@ final class StudyMcp
                 'topicId'=>$text,'userBookId'=>$text,'fromPage'=>$page,'toPage'=>$page];
         }
         $day = self::schema($fields, $native ? ['task','topicId','userBookId','fromPage','toPage'] : []);
-        $plan = ['days'=>['type'=>'array','minItems'=>1,'maxItems'=>7,'items'=>$day],
+        $plan = ['days'=>['type'=>'array','minItems'=>1,'maxItems'=>200,'items'=>$day],
             'singleDay'=>['type'=>'boolean','description'=>'Yalnızca kullanıcı açıkça tek güne birden fazla görev istediyse true.']];
-        $style = ' Haftalık planı uygun günlere dağıt. Ders adı TYT Türkçe gibi yazılır. Görev 2–4 sözcük, en çok 36 karakter. Gün ve ders adını tekrarlama. Örnek: Branş denemesi.';
-        if ($native) $style .= ' Önce zirve_kaynaklar çağır. Konu tekrarında type=topic ve topicId, soru bankasında type=book, userBookId, fromPage ve toPage kullan. Sadece diğer görevler için type=free ve task gönder.';
+        $style = ' Birden fazla hafta planlayabilirsin. Her gün ve ders çifti için tek görev gönder. Ders adı TYT Türkçe gibi yazılır. Görev 2–4 sözcük, en çok 36 karakter. Gün ve ders adını tekrarlama. Örnek: Branş denemesi.';
+        if ($native) $style .= ' Önce zirve_kaynaklar çağır. Konu tekrarında type=topic ve kaynaktan aynen alınan topicId kullan, task yazma. Soru bankasında type=book, userBookId, fromPage ve toPage kullan. Sadece diğer görevler için type=free ve task gönder.';
         $examFields = ['date'=>$date, 'name'=>$text, 'track'=>['type'=>'string','enum'=>self::TRACKS], 'rows'=>$rows];
         $fullCounts = 'Tam denemede ders kodları ve soru sayıları. TYT için tyt- önekiyle turkce 40, tarih 5, cografya 5, felsefe 5, din-kulturu 5, matematik 40, fizik 7, kimya 7, biyoloji 6. '
             .'AYT için ayt- önekiyle sayisal matematik 40, fizik 14, kimya 13, biyoloji 13. ea ve sozel için edebiyat 24, tarih-1 10, cografya-1 6. '
             .'ea alanına matematik 40, sozel alanına tarih-2 11, cografya-2 11, felsefe-grubu 12, din-kulturu 6 ekle. Geometri ayrıysa matematik 30, geometri 10.';
         $spec = [
             ['zirve_net', 'Compute YKS nets by subject from supplied counts. No account lookup.', ['rows' => $rows]],
-            ['zirve_plan', 'Kaydetmeden program taslağı hazırla. Sadece [Zirve’de önizle](review) bağlantısı göster.'.$style, $plan],
+            ['zirve_plan', 'Kaydetmeden 1–200 görevlik program taslağı hazırla. Sadece [Zirve’de önizle](review) bağlantısı göster.'.$style, $plan],
             ['zirve_deneme', 'Tam deneme taslağı hazırla. Eksik sayıları sor. Kaydetmeden [Zirve’de önizle](review) bağlantısı göster. '.$fullCounts, $examFields],
         ];
         if ($account) {
@@ -111,7 +111,7 @@ final class StudyMcp
                 $spec[] = ['zirve_konu_tamamla','Öğrenci açıkça isterse zirve_konu_durumu ile bulunan konuyu tamamlandı işaretle.', ['topicId'=>$text]];
             }
             if ($account->canAdd) {
-                $spec[] = ['zirve_gorev_ekle', 'Yalnızca kullanıcı açıkça Zirve programına kaydetmeyi istediğinde 1-7 görev ekle. Önce zirve_programim ile doluluğu kontrol et.'.$style, $plan];
+                $spec[] = ['zirve_gorev_ekle', 'Yalnızca kullanıcı açıkça Zirve programına kaydetmeyi istediğinde 1–200 görev ekle. Önce zirve_programim ile doluluğu kontrol et.'.$style, $plan];
             }
         }
         $writes = ['zirve_gorev_ekle','zirve_gorev_tamamla','zirve_deneme_ekle','zirve_sayfa_ekle','zirve_konu_tamamla'];

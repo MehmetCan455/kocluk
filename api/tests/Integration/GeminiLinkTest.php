@@ -174,12 +174,30 @@ final class GeminiLinkTest extends ApiTestCase
         self::assertSame('completed',$db->fetchOne("SELECT status FROM user_books WHERE user_id=?",[$user])['status']);
     }
 
+    public function test_authorized_get_cannot_dispatch_mcp_tools(): void
+    {
+        [$credentials] = $this->link(true,'probe@example.org',true,true);
+        $request = Request::create('GET','/mcp',['Authorization'=>'Bearer '.$credentials['access_token']]);
+        $response = $this->app()->handle($request);
+        self::assertSame(405, $response->status());
+        self::assertSame('POST', $response->header('Allow'));
+    }
+
     public function test_discovery_does_not_accept_cookie_or_arbitrary_redirect(): void
     {
         $r = $this->post('/mcp',['method'=>'initialize'],[],$this->jar($this->register()));
         self::assertSame(401,$r->status());
         self::assertStringContainsString('/.well-known/oauth-protected-resource/mcp',$r->header('WWW-Authenticate'));
-        foreach (['oauth-protected-resource/mcp','oauth-authorization-server'] as $path) {
+        foreach (['GET','HEAD'] as $method) {
+            $probe = $this->app()->handle(Request::create($method,'/mcp'));
+            self::assertSame(401,$probe->status());
+            self::assertSame($r->header('WWW-Authenticate'),$probe->header('WWW-Authenticate'));
+            if ($method === 'HEAD') self::assertSame('', $probe->body());
+        }
+        foreach (['oauth-protected-resource','oauth-protected-resource/mcp','oauth-authorization-server'] as $path) {
+            $head = $this->app()->handle(Request::create('HEAD','/.well-known/'.$path));
+            self::assertSame(200,$head->status());
+            self::assertSame('', $head->body());
             self::assertSame(200,$this->app()->handle(Request::create('GET','/.well-known/'.$path))->status());
         }
         foreach (['https://example.org/r/test','https://chatgpt.com.example.org/connector_platform_oauth_redirect',

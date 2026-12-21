@@ -36,7 +36,18 @@ Paylaşılan kitaplar eşitlenmez. Katalog güncellendiğinde node scripts/study
 
 Önce ayrı test veritabanında api/bin/migrate.php ile 008_mcp.sql dahil geçişleri uygula. Kod bu tabloları hesap silme ve şifre değişiminde de kullanır. Natro için aynı dalın güncel dist derlemesi ve PHP kodu birlikte gerekir. app_url HTTPS kökü olmalı. .cpanel.yml dağıtımda deploy/zirve-mcp.htaccess kurallarını mevcut kök dosyanın başına bir kez ekler. Önce mevcut yönlendirmelerle uyumluluğunu kontrol et. Önceki servis çalışanı etkinse güncelle ve sayfayı yeniden aç.
 
-POST /mcp kimliksiz çağrıda 401 ve WWW-Authenticate döndürür. /.well-known/oauth-protected-resource/mcp ve /.well-known/oauth-authorization-server JSON olmalı. [Google OAuth](https://developers.google.com/connected-apps/mcp/oauth) için dinamik istemci kaydı ve PKCE S256 kullanılır. Google ve [ChatGPT dönüş adresleri](https://developers.openai.com/apps-sdk/build/auth/) kayıt sırasında filtrelenir ve birebir eşleşir. Kod 2 dakika, erişim 1 saat, dönen yenileme anahtarı 30 gün geçerlidir. İzin ve kaldırma işlemleri Zirve oturumu ile CSRF doğrulaması gerektirir.
+ChatGPT OAuth ayarlarını otomatik bulamazsa Gelişmiş OAuth ayarlarını aç. Dinamik istemci kaydı (DCR) seç. Alanlar gösteriliyorsa aşağıdaki değerleri kullan. İstemci sırrını veya Zirve parolanı bu forma yazma.
+
+| Alan | Değer |
+| --- | --- |
+| Sağlayıcı (issuer) | `https://zirveacademy.com` |
+| Yetkilendirme | `https://zirveacademy.com/api/mcp/authorize` |
+| Token | `https://zirveacademy.com/api/mcp/token` |
+| İstemci kaydı | `https://zirveacademy.com/api/mcp/register` |
+| Kapsam | `zirve.study` |
+| PKCE | `S256` |
+
+GET, HEAD ve POST /mcp kimliksiz çağrıda 401 ve WWW-Authenticate döndürür. /.well-known/oauth-protected-resource/mcp ve /.well-known/oauth-authorization-server JSON olmalı. [Google OAuth](https://developers.google.com/connected-apps/mcp/oauth) için dinamik istemci kaydı ve PKCE S256 kullanılır. Google ve [ChatGPT dönüş adresleri](https://developers.openai.com/apps-sdk/build/auth/) kayıt sırasında filtrelenir ve birebir eşleşir. Kod 2 dakika, erişim 1 saat, dönen yenileme anahtarı 30 gün geçerlidir. İzin ve kaldırma işlemleri Zirve oturumu ile CSRF doğrulaması gerektirir.
 
 zirve_son_denemeler ve zirve_programim araçları hesap kimliğini yalnızca erişim anahtarından alır. Eşitlenmemiş cihaz verileri görünmez. Ek izin varsa zirve_gorev_ekle aynı işlemde 1–200 görev ekler. zirve_plan da 200 görev kabul eder. Aynı gün ve derse tek görev eklenir. zirve_programim her çağrıda 7 günlük bir aralık okur. Çakışma tüm işlemi iptal eder. Kayıtlar bir sonraki eşitlemede cihazlara gelir. Eski bağlantılar tam deneme taslağını Zirve üzerinden onaylayabilir.
 

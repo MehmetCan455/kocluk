@@ -191,6 +191,10 @@ final class GeminiLink
         if (!$row) return Response::json(['error'=>'unauthorized'],401,[
             'WWW-Authenticate'=>'Bearer resource_metadata="'.$this->origin.'/.well-known/oauth-protected-resource/mcp", scope="'.self::SCOPE.'"',
         ]);
+        // Discovery probes receive the same challenge as POST. We do not offer an SSE stream.
+        if ($request->method !== 'POST') {
+            return Response::json(['error'=>'method_not_allowed'], 405, ['Allow'=>'POST']);
+        }
         return StudyMcp::handle($request,$this->origin,new StudyAccount($this->db,$row['user_id'],(bool)$row['can_add'],(int)$row['can_add']>=2,(int)$row['can_add']===3));
     }
 }

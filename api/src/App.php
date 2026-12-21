@@ -115,8 +115,12 @@ final class App
         $link = fn() => new GeminiLink($this->database(), $this->siteOrigin());
         foreach (['oauth-protected-resource', 'oauth-protected-resource/mcp', 'oauth-authorization-server'] as $path) {
             $this->addRoute('GET', '/.well-known/' . $path, fn(Request $r) => $link()->metadata($r));
+            $this->addRoute('HEAD', '/.well-known/' . $path, fn(Request $r) => $link()->metadata($r)->withoutBody());
         }
-        $this->addRoute('POST', '/mcp', fn(Request $r) => $link()->serve($r));
+        foreach (['GET', 'POST'] as $method) {
+            $this->addRoute($method, '/mcp', fn(Request $r) => $link()->serve($r));
+        }
+        $this->addRoute('HEAD', '/mcp', fn(Request $r) => $link()->serve($r)->withoutBody());
         $this->addRoute('POST', '/api/mcp/register', fn(Request $r) => $link()->register($r));
         $this->addRoute('GET', '/api/mcp/authorize', fn(Request $r) => $link()->authorize($r));
         $this->addRoute('POST', '/api/mcp/token', fn(Request $r) => $link()->exchange($r));

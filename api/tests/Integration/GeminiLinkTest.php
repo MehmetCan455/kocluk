@@ -22,12 +22,11 @@ final class GeminiLinkTest extends ApiTestCase
             'params'=>['name'=>$name,'arguments'=>(object)$args]],['Authorization'=>'Bearer '.$token]));
     }
 
-    private function link(bool $canAdd, string $email, bool $resources=false): array
+    private function link(bool $canAdd, string $email, bool $resources=false, bool $actions=false, string $callback='https://oauth-redirect.googleusercontent.com/r/test'): array
     {
         $account = $this->register(['email'=>$email]);
         $csrf = ['X-CSRF-Token'=>$this->csrf($account)];
         $jar = $this->jar($account);
-        $callback = 'https://oauth-redirect.googleusercontent.com/r/test';
         $client = $this->payload($this->post('/api/mcp/register',[
             'redirect_uris'=>[$callback],'token_endpoint_auth_method'=>'client_secret_post']));
         $verifier = bin2hex(random_bytes(32));
@@ -39,15 +38,140 @@ final class GeminiLinkTest extends ApiTestCase
         self::assertStringStartsWith(self::ORIGIN.'/#/gemini-bagla?', $start->header('Location'));
         self::assertSame(403,$this->post('/api/mcp/consent',$q,[],$jar)->status());
         self::assertSame(400,$this->post('/api/mcp/consent',['redirect_uri'=>$callback.'2']+$q,$csrf,$jar)->status());
-        $ok = $this->post('/api/mcp/consent',$q+['allow'=>true,'canAdd'=>$canAdd,'resources'=>$resources],$csrf,$jar);
+        $ok = $this->post('/api/mcp/consent',$q+['allow'=>true,'canAdd'=>$canAdd,'resources'=>$resources,'studyActions'=>$actions],$csrf,$jar);
         parse_str(parse_url($this->payload($ok)['redirect'],PHP_URL_QUERY),$reply);
         self::assertSame($q['state'],$reply['state']);
+        self::assertSame(self::ORIGIN,$reply['iss']);
         $credentials = ['client_id'=>$client['client_id'],'client_secret'=>$client['client_secret']];
         $exchange = $credentials+['grant_type'=>'authorization_code','code'=>$reply['code'],'redirect_uri'=>$callback,'code_verifier'=>$verifier];
         self::assertSame('invalid_grant',$this->token(['code_verifier'=>str_repeat('x',64)]+$exchange)['error']);
         $tokens = $this->token($exchange);
         self::assertSame('invalid_grant',$this->token($exchange)['error']);
         return [$tokens,$credentials,$csrf,$jar];
+    }
+
+    public function test_chatgpt_exam_import_checks_totals_is_atomic_and_scoped(): void
+    {
+        [$chat,,, $jar] = $this->link(true,'chat@example.org',true,true,'https://chatgpt.com/connector_platform_oauth_redirect');
+        [$older] = $this->link(true,'old@example.org',true);
+        [$other] = $this->link(true,'other@example.org',true,true,'https://chatgpt.com/connector/oauth/abc-123');
+        $state = $this->payload($this->app()->handle(Request::create('GET','/api/mcp/connection',[],'',$jar)));
+        self::assertTrue($state['chatgpt']);
+        self::assertFalse($state['gemini']);
+        self::assertTrue($state['studyActions']);
+        $token = $chat['access_token'];
+        $result = $this->payload($this->post('/mcp',['jsonrpc'=>'2.0','id'=>1,'method'=>'tools/list'],
+            ['Authorization'=>'Bearer '.$token]))['result'];
+        $tools = array_column($result['tools'],null,'name');
+        self::assertCount(15,$tools);
+        self::assertTrue($tools['zirve_deneme_kontrol']['annotations']['readOnlyHint']);
+        self::assertFalse($tools['zirve_gorev_tamamla']['annotations']['readOnlyHint']);
+        self::assertSame(['zirve.study'],$tools['zirve_deneme_ekle']['securitySchemes'][0]['scopes']);
+        $call = fn($name,$args) => $this->rpc($token,$name,$args)['result'];
+        $args = ['name'=>'Branş A','date'=>'2026-12-01','track'=>'tyt','branch'=>'tyt-fen',
+            'rows'=>[['subject'=>'tyt-fen','correct'=>16,'wrong'=>3,'blank'=>1]]];
+        self::assertSame(-32602,$this->rpc($older['access_token'],'zirve_deneme_ekle',$args)['error']['code']);
+        self::assertStringContainsString('"total":15.25',$call('zirve_deneme_kontrol',$args)['content'][0]['text']);
+        self::assertSame(0,$this->countRows('exams'));
+        $bad = $args;
+        $bad['rows'][0]['blank'] = 0;
+        self::assertTrue($call('zirve_deneme_ekle',$bad)['isError']);
+        self::assertStringContainsString('"saved":true',$call('zirve_deneme_ekle',$args)['content'][0]['text']);
+        self::assertTrue($call('zirve_deneme_ekle',$args)['isError']);
+        $full = ['name'=>'AYT A','date'=>'2026-12-02','track'=>'sayisal','rows'=>[]];
+        foreach (['matematik'=>40,'fizik'=>14,'kimya'=>13,'biyoloji'=>13] as $key=>$questions) {
+            $full['rows'][] = ['subject'=>'ayt-'.$key,'correct'=>$questions-2,'wrong'=>1,'blank'=>1];
+        }
+        self::assertTrue($call('zirve_deneme_ekle',$full)['isError']);
+        self::assertSame(1,$this->countRows('exams'));
+        self::assertSame(2,$this->countRows('sync_changes'));
+        $user = $this->userRow('chat@example.org')['id'];
+        foreach ($full['rows'] as $row) {
+            TestDatabase::database()->execute("INSERT INTO subjects (user_id,id,seed_key,exam,name,slug,icon,updated_at)
+                VALUES (?, ?,?,'AYT',?,?,'',NOW())",[$user,$row['subject'],$row['subject'],$row['subject'],$row['subject']]);
+        }
+        self::assertStringContainsString('"total":71',$call('zirve_deneme_ekle',$full)['content'][0]['text']);
+        self::assertSame(5,$this->countRows('exam_results'));
+        self::assertSame(7,$this->countRows('sync_changes'));
+        $history = ['through'=>'2026-12-03'];
+        self::assertStringContainsString('AYT A',$call('zirve_deneme_gecmisi',$history)['content'][0]['text']);
+        self::assertStringContainsString('"count":0',$this->rpc($other['access_token'],'zirve_deneme_gecmisi',$history)['result']['content'][0]['text']);
+    }
+
+    public function test_all_exam_formats_can_be_checked_without_writing(): void
+    {
+        [$login] = $this->link(true,'preview@example.org',true,true);
+        $preview = fn($args) => $this->rpc($login['access_token'],'zirve_deneme_kontrol',
+            ['name'=>'Test','date'=>'2026-01-01']+$args);
+        foreach (['tyt'=>120,'sayisal'=>80,'ea'=>80,'sozel'=>80] as $track=>$total) {
+            $lit = ['edebiyat'=>24,'tarih-1'=>10,'cografya-1'=>6];
+            $subjects = match ($track) {
+                'tyt'=>['turkce'=>40,'tarih'=>5,'cografya'=>5,'felsefe'=>5,'din-kulturu'=>5,'matematik'=>30,'geometri'=>10,'fizik'=>7,'kimya'=>7,'biyoloji'=>6],
+                'sayisal'=>['matematik'=>40,'fizik'=>14,'kimya'=>13,'biyoloji'=>13],
+                'ea'=>$lit+['matematik'=>30,'geometri'=>10],
+                'sozel'=>$lit+['tarih-2'=>11,'cografya-2'=>11,'felsefe-grubu'=>12,'din-kulturu'=>6],
+            };
+            $rows = [];
+            foreach ($subjects as $key=>$count) {
+                $rows[] = ['subject'=>($track==='tyt' ? 'tyt-' : 'ayt-').$key,'correct'=>$count,'wrong'=>0,'blank'=>0];
+            }
+            $output = $preview(compact('track','rows'))['result'];
+            self::assertStringContainsString('"total":'.$total,$output['content'][0]['text']);
+            array_pop($rows);
+            self::assertTrue($preview(compact('track','rows'))['result']['isError']);
+        }
+        foreach (\Kocluk\Api\StudyExam::BRANCHES as $branch=>$count) {
+            $track = str_starts_with($branch,'tyt-') ? 'tyt' : explode('-',$branch)[1];
+            $rows = [['subject'=>$branch,'correct'=>0,'wrong'=>$count,'blank'=>0]];
+            $output = $preview(compact('track','rows','branch'))['result'];
+            self::assertStringContainsString('"total":'.(-$count/4),$output['content'][0]['text']);
+        }
+        self::assertSame(0,$this->countRows('exams'));
+    }
+
+    public function test_progress_requires_own_resources_and_ignores_retries(): void
+    {
+        [$a] = $this->link(true,'me@example.org',true,true);
+        [$b] = $this->link(true,'other@example.org',true,true);
+        $user = $this->userRow('me@example.org')['id'];
+        $db = TestDatabase::database();
+        $db->execute("INSERT INTO subjects (user_id,id,seed_key,exam,name,slug,icon,updated_at)
+            VALUES (?, 's','tyt-matematik','TYT','Matematik','matematik','',NOW())",[$user]);
+        $db->execute("INSERT INTO topics (user_id,id,subject_id,name,created_at,updated_at)
+            VALUES (?, 't','s','Kümeler',NOW(),NOW())",[$user]);
+        $db->execute("INSERT INTO user_books (user_id,id,book_id,total_pages_override,note,created_at,updated_at)
+            VALUES (?, 'b','65ade09c-5573-59b3-b43d-d7a6536c2e25',80,'private',NOW(),NOW())",[$user]);
+        foreach (['zirve_sayfa_ekle'=>['userBookId'=>'b','fromPage'=>4,'toPage'=>15], 'zirve_konu_tamamla'=>['topicId'=>'t']] as $name=>$args) {
+            self::assertTrue($this->rpc($b['access_token'],$name,$args)['result']['isError']);
+            foreach (['true','false'] as $saved) {
+                $result = $this->rpc($a['access_token'],$name,$args)['result'];
+                self::assertStringContainsString('"saved":'.$saved,$result['content'][0]['text']);
+            }
+        }
+        self::assertSame(3,$this->countRows('sync_changes'));
+        self::assertStringContainsString('"lastPage":15',$this->rpc($a['access_token'],'zirve_kitaplik')['result']['content'][0]['text']);
+        self::assertStringContainsString('"done":true',$this->rpc($a['access_token'],'zirve_konu_durumu',['subject'=>'TYT Matematik'])['result']['content'][0]['text']);
+        $token = $a['access_token'];
+        $days = [
+            ['subject'=>'TYT Matematik','type'=>'book','date'=>'2027-01-09','userBookId'=>'b','fromPage'=>10,'toPage'=>80],
+            ['subject'=>'TYT Matematik','type'=>'topic','date'=>'2027-01-10','topicId'=>'t'],
+        ];
+        $this->rpc($token,'zirve_gorev_ekle',compact('days'));
+        $schedule = fn()=>json_decode($this->rpc($token,'zirve_programim',['start'=>'2027-01-04'])['result']['content'][0]['text'],true);
+        $tasks = $schedule()['tasks'];
+        self::assertCount(2,$tasks);
+        foreach ($tasks as $task) {
+            $args = ['taskId'=>$task['taskId']];
+            self::assertTrue($this->rpc($b['access_token'],'zirve_gorev_tamamla',$args)['result']['isError']);
+            self::assertStringContainsString('"saved":true',$this->rpc($token,'zirve_gorev_tamamla',$args)['result']['content'][0]['text']);
+            self::assertStringContainsString('"alreadyDone":true',$this->rpc($token,'zirve_gorev_tamamla',$args)['result']['content'][0]['text']);
+        }
+        self::assertSame(['done','done'],array_column($schedule()['tasks'],'status'));
+        self::assertSame(3,$this->countRows('activity_logs'));
+        self::assertStringContainsString('"readPages":77',$this->rpc($token,'zirve_kitaplik')['result']['content'][0]['text']);
+        $last = $this->rpc($token,'zirve_sayfa_ekle',['userBookId'=>'b','fromPage'=>1,'toPage'=>3]);
+        self::assertStringContainsString('"done":true',$last['result']['content'][0]['text']);
+        self::assertSame('completed',$db->fetchOne("SELECT status FROM user_books WHERE user_id=?",[$user])['status']);
     }
 
     public function test_discovery_does_not_accept_cookie_or_arbitrary_redirect(): void
@@ -58,7 +182,10 @@ final class GeminiLinkTest extends ApiTestCase
         foreach (['oauth-protected-resource/mcp','oauth-authorization-server'] as $path) {
             self::assertSame(200,$this->app()->handle(Request::create('GET','/.well-known/'.$path))->status());
         }
-        self::assertSame(400,$this->post('/api/mcp/register',['redirect_uris'=>['https://example.org/r/test']])->status());
+        foreach (['https://example.org/r/test','https://chatgpt.com.example.org/connector_platform_oauth_redirect',
+            'https://chatgpt.com/connector/oauth/../x','https://chatgpt.com/connector/oauth/x?next=y'] as $url) {
+            self::assertSame(400,$this->post('/api/mcp/register',['redirect_uris'=>[$url]])->status());
+        }
         self::assertSame(400,$this->post('/api/mcp/register',['redirect_uris'=>['https://oauth-redirect.googleusercontent.com/r/..']])->status());
     }
 

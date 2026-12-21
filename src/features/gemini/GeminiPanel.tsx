@@ -37,15 +37,15 @@ export default function GeminiPanel({ incoming, close, account }: { incoming: st
   return (
     <Card className="space-y-4 text-sm">
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold">Gemini ile çalış</h2>
+        <h2 className="text-base font-semibold">Gemini ve ChatGPT</h2>
         <Button size="sm" variant="ghost" disabled={busy} onClick={close}>Kapat</Button>
       </div>
       {!incoming && <>
-      <p>Gemini kendi hesabının kotasını kullanır. Bağlantı verdiğinde eşitlenen deneme sonuçlarına ve görevlerine erişebilir.</p>
+      <p>Sonuç PDF’ini veya fotoğrafını kişisel bilgileri gizleyerek sohbete ekle. “Denememi kontrol et ve Zirve’ye kaydet” yaz. Kaydetmeden önce dersleri ve netleri doğrula.</p>
       {account && <GeminiConnection />}
       <details open={!incoming}>
         <summary className="cursor-pointer font-semibold">Beceriler ve bağlantı</summary>
-        <p className="my-2">Bağlayıcı temel talimatları Gemini’ye otomatik iletir. Ayrı beceriler isteğe bağlıdır. Dosyaları Gemini’de Beceriler → Oluştur → Yükle bölümünden ekleyebilirsin.</p>
+        <p className="my-2">Bağlayıcı temel talimatları asistana otomatik iletir. Ayrı beceriler isteğe bağlıdır. Dosyaları Gemini’de Beceriler → Oluştur → Yükle bölümünden ekleyebilirsin.</p>
         <div className="grid grid-cols-2 gap-2">
           {Object.entries(skills).map(([id, name]) => (
             <a className="rounded-xl border border-line p-3 underline" key={id}
@@ -59,6 +59,7 @@ export default function GeminiPanel({ incoming, close, account }: { incoming: st
           const result = await studySummary(db);
           if (getActiveDb() === db) setSummary(result);
         })}>Son 5 denemeyi özetle</Button>
+        <a href="https://chatgpt.com/" target="_blank" rel="noreferrer" className="underline">ChatGPT’yi aç ↗</a>
         <a href="https://gemini.google.com/app" target="_blank" rel="noreferrer" className="underline">Gemini’yi aç ↗</a>
       </div>
       {summary && <>

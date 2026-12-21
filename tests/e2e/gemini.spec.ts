@@ -1,7 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { completeOnboarding } from './helpers';
 
-test('Gemini permission screen keeps task creation opt-in and sends explicit consent', async ({page}) => {
+for (const [provider,callback] of [
+  ['Gemini','https://oauth-redirect.googleusercontent.com/r/zirve-test'],
+  ['ChatGPT','https://chatgpt.com/connector_platform_oauth_redirect'],
+] as const) test(provider + ' single optional consent', async ({page}) => {
   const email = 'gemini-' + Date.now() + '@kocluk.local';
   const password = 'e2e-sifre-123';
   const account = await page.request.post('/api/auth/register', {
@@ -10,7 +13,6 @@ test('Gemini permission screen keeps task creation opt-in and sends explicit con
   });
   expect(account.status()).toBe(201);
   await page.context().clearCookies();
-  const callback = 'https://oauth-redirect.googleusercontent.com/r/zirve-test';
   const params = new URLSearchParams({redirect_uri:callback, state:'state123',canAdd:'true'});
   await page.route('**/api/mcp/consent', r => r.fulfill({json:{redirect:callback+'?code=test&state=state123'}}));
   await page.route(callback+'**', r => r.fulfill({body:'local callback'}));
@@ -22,13 +24,12 @@ test('Gemini permission screen keeps task creation opt-in and sends explicit con
   const opt = page.getByRole('checkbox');
   await expect(opt).not.toBeChecked();
   await opt.check();
-  const resources = page.getByRole('checkbox',{name:/Kitap ve konu/});
-  await expect(resources).not.toBeChecked();
-  await resources.check();
+  await expect(opt).toHaveCount(1);
+  await expect(page.getByRole('heading',{name:new RegExp(provider)})).toBeVisible();
   const posted = page.waitForRequest('**/api/mcp/consent');
   await page.getByRole('button',{name:'İzin ver ve bağla'}).click();
   const req = await posted;
-  expect(req.postDataJSON()).toMatchObject({state:'state123',canAdd:true,resources:true,allow:true});
+  expect(req.postDataJSON()).toMatchObject({state:'state123',canAdd:true,resources:true,studyActions:true,allow:true});
   expect(req.headers()['x-csrf-token']).toBeTruthy();
   await expect(page).toHaveURL(callback+'?code=test&state=state123');
 });
@@ -43,7 +44,7 @@ test('Zirve skills and review links work without a Gemini API key', async ({ pag
   await page.getByText('Onayla ve kaydet').click();
   await expect(page.getByText('Görevler programına eklendi.')).toBeVisible();
   await page.getByRole('button',{name:'Kapat',exact:true}).first().click();
-  await page.getByRole('button',{name:/Gemini ile çalış/}).click();
+  await page.getByRole('button',{name:/Gemini ve ChatGPT/}).click();
   for (const skill of ['deneme','analiz','soru','program']) {
     const response = await page.request.get('/gemini/zirve-' + skill + '/SKILL.md');
     expect(await response.text()).toContain('name: zirve-' + skill);

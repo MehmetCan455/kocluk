@@ -9,7 +9,7 @@ use Kocluk\Api\Http\Request;
 use Kocluk\Api\Http\Response;
 use Kocluk\Api\Support\Json;
 
-/** One protected resource, one scope, Google callback URLs only. No cookie authentication on /mcp. */
+/** One protected resource, one scope, Google and ChatGPT callback URLs only. No cookie authentication on /mcp. */
 final class GeminiLink
 {
     private const METHODS = ['client_secret_post', 'client_secret_basic', 'none'];
@@ -28,7 +28,7 @@ final class GeminiLink
                 'scopes_supported' => [self::SCOPE], 'bearer_methods_supported' => ['header']]);
         }
         return Response::json([
-            'issuer' => $url, 'authorization_endpoint' => "$url/api/mcp/authorize",
+            'issuer' => $url, 'authorization_response_iss_parameter_supported'=>true, 'authorization_endpoint' => "$url/api/mcp/authorize",
             'registration_endpoint' => "$url/api/mcp/register", 'token_endpoint' => "$url/api/mcp/token",
             'revocation_endpoint' => "$url/api/mcp/revoke", 'scopes_supported' => [self::SCOPE],
             'response_types_supported' => ['code'], 'code_challenge_methods_supported' => ['S256'],
@@ -49,8 +49,14 @@ final class GeminiLink
         $method = $body['token_endpoint_auth_method'] ?? 'client_secret_basic';
         if (!is_array($uris) || !array_is_list($uris) || !$uris || count($uris) > 8 ||
             !in_array($method, self::METHODS, true)) return self::fail('invalid_client_metadata');
+        $provider = null;
         foreach ($uris as $uri) {
-            if (!is_string($uri) || !preg_match('~^https://oauth-redirect(?:-sandbox|-test)?\.googleusercontent\.com/[ar]/[A-Za-z0-9_.:-]{1,400}$~D', $uri)
+            if (!is_string($uri)) return self::fail('invalid_redirect_uri');
+            $chat = preg_match('~^https://chatgpt\.com/connector(?:_platform_oauth_redirect|/oauth/[A-Za-z0-9_-]{1,200})$~D', $uri);
+            if ($provider !== null && $provider !== $chat) return self::fail('invalid_redirect_uri');
+            $provider = $chat;
+            if ($chat) continue;
+            if (!preg_match('~^https://oauth-redirect(?:-sandbox|-test)?\.googleusercontent\.com/[ar]/[A-Za-z0-9_.:-]{1,400}$~D', $uri)
                 || in_array(basename($uri), ['.', '..'], true)) return self::fail('invalid_redirect_uri');
         }
         $id = bin2hex(random_bytes(32));
@@ -91,11 +97,13 @@ final class GeminiLink
     {
         $q = $request->json();
         if (!$this->validRequest($q)) return self::fail();
-        $params = ['state'=>$q['state']];
+        $params = ['state'=>$q['state'],'iss'=>$this->origin];
         if (($q['allow'] ?? null) === true) {
             // Existing 0/1 grants retain their exact permissions. Level 2 adds resource lookup.
             $level = ($q['canAdd'] ?? false) === true ? 1 : 0;
             if ($level === 1 && ($q['resources'] ?? false) === true) $level = 2;
+            // Only a fresh, explicit consent can enable exam and progress writes.
+            if ($level === 2 && ($q['studyActions'] ?? false) === true) $level = 3;
             $params['code'] = bin2hex(random_bytes(32));
             $this->db->execute('DELETE FROM mcp_grants WHERE expires_at <= UTC_TIMESTAMP()');
             $this->db->execute('INSERT INTO mcp_grants
@@ -112,9 +120,10 @@ final class GeminiLink
     public function connection(string $user, bool $disconnect): Response
     {
         if ($disconnect) $this->db->execute('DELETE FROM mcp_grants WHERE user_id=?', [$user]);
-        $info = $this->db->fetchOne('SELECT COUNT(*) AS n, MAX(can_add) AS can_add FROM mcp_grants
-            WHERE user_id=? AND access_hash IS NOT NULL AND expires_at>UTC_TIMESTAMP()', [$user]);
-        return Response::json(['connected'=>(bool)$info['n'], 'canAdd'=>(bool)$info['can_add'], 'resources'=>(int)$info['can_add']===2]);
+        $info = $this->db->fetchOne("SELECT COUNT(*) AS n, MAX(can_add) AS can_add, MAX(redirect_uri LIKE 'https://chatgpt.com/%') AS chat, MAX(redirect_uri LIKE 'https://oauth-redirect%') AS google FROM mcp_grants
+            WHERE user_id=? AND access_hash IS NOT NULL AND expires_at>UTC_TIMESTAMP()", [$user]);
+        return Response::json(['connected'=>(bool)$info['n'], 'canAdd'=>(bool)$info['can_add'], 'resources'=>(int)$info['can_add']>=2,
+            'studyActions'=>(int)$info['can_add']===3, 'chatgpt'=>(bool)$info['chat'], 'gemini'=>(bool)$info['google']]);
     }
 
     public function exchange(Request $request): Response
@@ -182,6 +191,6 @@ final class GeminiLink
         if (!$row) return Response::json(['error'=>'unauthorized'],401,[
             'WWW-Authenticate'=>'Bearer resource_metadata="'.$this->origin.'/.well-known/oauth-protected-resource/mcp", scope="'.self::SCOPE.'"',
         ]);
-        return StudyMcp::handle($request,$this->origin,new StudyAccount($this->db,$row['user_id'],(bool)$row['can_add'],(int)$row['can_add']===2));
+        return StudyMcp::handle($request,$this->origin,new StudyAccount($this->db,$row['user_id'],(bool)$row['can_add'],(int)$row['can_add']>=2,(int)$row['can_add']===3));
     }
 }

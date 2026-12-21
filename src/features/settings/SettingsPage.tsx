@@ -262,8 +262,8 @@ export function SettingsPage() {
                 ) : (
                   <button type="button" className="rounded-xl border border-line bg-raised p-4 text-left w-full"
                     onClick={() => setGemini(true)}>
-                    <strong>Gemini ile çalış</strong>
-                    <span className="block text-sm text-muted">Becerileri indir, deneme özeti hazırla veya taslak aktar.</span>
+                    <strong>Gemini ve ChatGPT</strong>
+                    <span className="block text-sm text-muted">Asistan bağla, deneme aktar veya program hazırla.</span>
                   </button>
                 )}
                 {profileCard}

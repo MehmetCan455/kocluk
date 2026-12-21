@@ -10,16 +10,19 @@ use Kocluk\Api\Support\Clock;
 use Kocluk\Api\Support\Uuid;
 use Kocluk\Api\Sync\ChangeLog;
 use Kocluk\Api\Sync\SyncService;
+use Kocluk\Api\Sync\TableMap;
 
 final class StudyAccount
 {
-    public function __construct(private Database $db, private string $user, public readonly bool $canAdd, public readonly bool $resources = false) {}
+    public function __construct(private Database $db, private string $user, public readonly bool $canAdd, public readonly bool $resources = false, public readonly bool $studyActions = false) {}
 
-    public function exams(string $kind = 'all'): array
+    public function exams(string $kind = 'all', ?string $before = null): array
     {
-        $exams = $this->db->fetchAll('SELECT id, type, date, alan, kind, branch FROM exams
+        $history = $this->studyActions && $before !== null;
+        $exams = $this->db->fetchAll('SELECT id, type, date, alan, kind, branch'.($history ? ', name' : '').' FROM exams
             WHERE user_id=? AND deleted_at IS NULL'.($kind === 'branch' && $this->resources ? " AND kind='branch'" : '').
-            ' ORDER BY date DESC, created_at DESC, id DESC LIMIT 5', [$this->user]);
+            ($history ? ' AND date<=?' : '').' ORDER BY date DESC, created_at DESC, id DESC LIMIT '.($history ? '20' : '5'),
+            $history ? [$this->user,$before] : [$this->user]);
         foreach ($exams as &$exam) {
             // Branch results store their catalog key directly in subject_id.
             $exam['results'] = $exam['kind'] === 'branch'
@@ -41,6 +44,7 @@ final class StudyAccount
             unset($exam['id']);
         }
         $count = count($exams);
+        if ($history) return ['count'=>$count,'limit'=>20,'through'=>$before,'exams'=>$exams];
         $label = $kind === 'branch' ? 'branş denemesi' : 'deneme';
         return ['count'=>$count, 'limit'=>5, 'summary'=>$count < 5
             ? "Zirve’de eşitlenmiş yalnızca $count $label var."
@@ -114,7 +118,7 @@ final class StudyAccount
     public function schedule(string $start): array
     {
         $tasks = $this->db->fetchAll('SELECT ADDDATE(w.week_start,t.day_index-1) AS date,
-            r.label AS subject, t.type, t.title, t.topic_id, t.user_book_id, t.from_page, t.to_page,
+            t.id AS taskId, r.label AS subject, t.type, t.title, t.topic_id, t.user_book_id, t.from_page, t.to_page,
             CASE WHEN t.completed_at IS NOT NULL THEN "done" WHEN t.missed_at IS NOT NULL THEN "missed" ELSE "planned" END AS status
             FROM schedule_tasks t JOIN schedule_weeks w ON w.user_id=t.user_id AND w.id=t.week_id
             JOIN schedule_rows r ON r.user_id=t.user_id AND r.week_id=t.week_id AND r.id=t.row_id
@@ -124,6 +128,7 @@ final class StudyAccount
             ORDER BY date,r.sort_order LIMIT 101', [$this->user,$start,$start,$start,$start]);
         $books = $this->resources ? $this->books() : [];
         foreach ($tasks as &$task) {
+            if (!$this->studyActions) unset($task['taskId']);
             $task['subject'] = StudyCoach::subject($task['subject']);
             if ($this->resources && $task['type'] === 'topic') {
                 $task['title'] = $this->db->fetchOne('SELECT name FROM topics WHERE user_id=? AND id=? AND deleted_at IS NULL',
@@ -152,22 +157,174 @@ final class StudyAccount
         return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(substr($id,0,32),4));
     }
 
+    private function writer(): \Closure
+    {
+        $sync = new SyncService($this->db,new ChangeLog($this->db));
+        $now = Clock::iso();
+        return function (string $table, array $row) use ($sync,$now) {
+            $row += ['id'=>Uuid::v4()];
+            if ($table !== 'activityLogs') $row['updatedAt'] = $now;
+            if (!in_array($table,['examResults','topicProgress'],true)) $row['createdAt'] ??= $now;
+            $result = $sync->push($this->user,['deviceId'=>'zirve-mcp',
+                'changes'=>[['table'=>$table,'op'=>'upsert','row'=>$row]]]);
+            if (($result['results'][0]['status'] ?? '') !== 'applied') {
+                throw new \DomainException('Eşitleme çakışması. İşlem kaydedilmedi.');
+            }
+            return $row['id'];
+        };
+    }
+
+    public function saveExam(object $args): array
+    {
+        if (!$this->studyActions) throw new \DomainException('Deneme ekleme izni yok.');
+        $summary = StudyExam::check($args);
+        return $this->db->transaction(function () use ($args,$summary) {
+            $this->db->fetchOne('SELECT id FROM users WHERE id=? FOR UPDATE', [$this->user]);
+            $branch = $args->branch ?? null;
+            $exam = ['name'=>$summary['name'],'date'=>$args->date,'type'=>$summary['type'],
+                'kind'=>$branch ? 'branch' : 'full','note'=>''];
+            if ($branch) $exam['branch'] = $branch;
+            if ($args->track !== 'tyt') $exam['alan'] = $args->track;
+            if ($this->db->fetchOne('SELECT id FROM exams WHERE user_id=? AND date=? AND name=? AND type=?
+                AND branch <=> ? AND deleted_at IS NULL',[$this->user,$args->date,$exam['name'],$exam['type'],$branch])) {
+                throw new \DomainException('Bu tarihte aynı deneme zaten var. Tekrar eklenmedi.');
+            }
+            $subjects = array_column($this->db->fetchAll('SELECT id,seed_key FROM subjects
+                WHERE user_id=? AND deleted_at IS NULL',[$this->user]),'id','seed_key');
+            $insert = $this->writer();
+            $examId = $insert('exams',$exam);
+            foreach ($args->rows as $row) {
+                $subject = $branch ?? $subjects[$row->subject] ?? null;
+                if (!$subject) throw new \DomainException('Önce Zirve’de dersleri eşitle. Deneme eklenmedi.');
+                $insert('examResults',['examId'=>$examId,'subjectId'=>$subject,'correct'=>$row->correct,
+                    'wrong'=>$row->wrong,'blank'=>$row->blank,'net'=>$row->correct - $row->wrong / 4]);
+            }
+            return ['saved'=>true] + $summary;
+        });
+    }
+
+    // Merge overlapping inclusive ranges in start order, as in bookProgress.ts.
+    private function withProgress(array $books): array
+    {
+        foreach ($books as &$book) $book += ['readPages'=>0,'lastPage'=>0];
+        unset($book);
+        $logs = $this->db->fetchAll("SELECT user_book_id, from_page, to_page FROM activity_logs
+            WHERE user_id=? AND type='book_pages' AND deleted_at IS NULL ORDER BY from_page",[$this->user]);
+        foreach ($logs as $log) {
+            $id = $log['user_book_id'];
+            if (!isset($books[$id]) || $log['from_page'] === null) continue;
+            $start = max($books[$id]['lastPage'] + 1, (int)$log['from_page']);
+            $end = min($books[$id]['totalPages'], (int)$log['to_page']);
+            if ($end < $start) continue;
+            $books[$id]['readPages'] += $end - $start + 1;
+            $books[$id]['lastPage'] = $end;
+        }
+        return $books;
+    }
+
+    public function shelf(): array
+    {
+        return ['books'=>array_values($this->withProgress($this->books()))];
+    }
+
+    private function logPages(array $book, int $from, int $to, \Closure $write, ?string $taskId = null): array
+    {
+        $id = $book['userBookId'];
+        if ($from < 1 || $from > $to || $to > $book['totalPages']) throw new \DomainException('Sayfa aralığı geçersiz.');
+        $row = $this->db->fetchOne("SELECT * FROM user_books WHERE user_id=? AND id=? AND deleted_at IS NULL AND status='active' FOR UPDATE",[$this->user,$id]);
+        if (!$row) throw new \DomainException('Kitap aktif değil.');
+        $write('activityLogs',['type'=>'book_pages','source'=>$taskId ? 'task' : 'manual',
+            'userBookId'=>$id,'fromPage'=>$from,'toPage'=>$to,'taskId'=>$taskId]);
+        $progress = $this->withProgress([$id=>$book])[$id];
+        $shelf = TableMap::toApi('userBooks',$row);
+        $done = $progress['readPages'] >= $book['totalPages'];
+        if ($done || !$shelf['startedAt']) {
+            $shelf['startedAt'] ??= Clock::iso();
+            if ($done) $shelf['status'] = 'completed';
+            $write('userBooks',$shelf);
+        }
+        return ['saved'=>true,'book'=>$book['title'],'fromPage'=>$from,'toPage'=>$to,'readPages'=>$progress['readPages'],'done'=>$done];
+    }
+
+    public function completeTask(string $id): array
+    {
+        if (!$this->studyActions) throw new \DomainException('Görev tamamlama izni yok.');
+        return $this->db->transaction(function () use ($id) {
+            $this->db->fetchOne('SELECT id FROM users WHERE id=? FOR UPDATE',[$this->user]);
+            $row = $this->db->fetchOne('SELECT t.* FROM schedule_tasks t
+                JOIN schedule_rows r ON r.id=t.row_id AND r.user_id=t.user_id AND r.week_id=t.week_id
+                JOIN schedule_weeks w ON w.id=t.week_id AND w.user_id=t.user_id
+                WHERE t.user_id=? AND t.id=? AND t.deleted_at IS NULL AND r.deleted_at IS NULL AND w.deleted_at IS NULL FOR UPDATE',
+                [$this->user,$id]);
+            if (!$row) throw new \DomainException('Görev bulunamadı.');
+            if ($row['completed_at']) return ['saved'=>false,'alreadyDone'=>true];
+            if ($this->db->fetchOne('SELECT id FROM schedule_page_chains WHERE user_id=? AND week_id=? AND row_id=? AND deleted_at IS NULL',
+                [$this->user,$row['week_id'],$row['row_id']])) {
+                throw new \DomainException('Sayfa zincirinin güncellenmesi için bu satırı Zirve’de tamamla.');
+            }
+            $write = $this->writer();
+            $task = TableMap::toApi('scheduleTasks',$row);
+            if ($task['type'] === 'book') {
+                $book = $this->books()[$task['userBookId']] ?? null;
+                if (!$book) throw new \DomainException('Aktif kitap bulunamadı.');
+                $this->logPages($book,(int)$task['fromPage'],(int)$task['toPage'],$write,$id);
+            } elseif ($task['type'] === 'topic') {
+                if (!$this->db->fetchOne('SELECT id FROM topics WHERE user_id=? AND id=? AND deleted_at IS NULL',[$this->user,$task['topicId']])) {
+                    throw new \DomainException('Konu bulunamadı.');
+                }
+                $write('activityLogs',['type'=>'topic_review','source'=>'task','topicId'=>$task['topicId'],'taskId'=>$id]);
+            }
+            $task['completedAt'] = Clock::iso();
+            $task['missedAt'] = null;
+            $write('scheduleTasks',$task);
+            return ['saved'=>true,'status'=>'done'];
+        });
+    }
+
+    public function progress(string $subject): array
+    {
+        $topics = $this->sources($subject)['topics'];
+        $done = array_flip(array_column($this->db->fetchAll('SELECT topic_id FROM topic_progress
+            WHERE user_id=? AND done=1 AND deleted_at IS NULL',[$this->user]),'topic_id'));
+        foreach ($topics as &$topic) $topic['done'] = isset($done[$topic['topicId']]);
+        return ['topics'=>$topics];
+    }
+
+    public function record(object $args): array
+    {
+        if (!$this->studyActions) throw new \DomainException('Çalışma kaydı izni yok.');
+        return $this->db->transaction(function () use ($args) {
+            $this->db->fetchOne('SELECT id FROM users WHERE id=? FOR UPDATE', [$this->user]);
+            $insert = $this->writer();
+            if (isset($args->topicId)) {
+                $topic = $this->db->fetchOne('SELECT t.name FROM topics t JOIN subjects s ON s.id=t.subject_id AND s.user_id=t.user_id
+                    WHERE t.user_id=? AND t.id=? AND t.deleted_at IS NULL AND s.deleted_at IS NULL',[$this->user,$args->topicId]);
+                if (!$topic) throw new \DomainException('Konu bulunamadı.');
+                $old = $this->db->fetchOne('SELECT id,done FROM topic_progress WHERE user_id=? AND topic_id=? AND deleted_at IS NULL',
+                    [$this->user,$args->topicId]);
+                if ($old && $old['done']) return ['saved'=>false,'alreadyDone'=>true];
+                $insert('topicProgress',['id'=>$old['id'] ?? Uuid::v4(),'topicId'=>$args->topicId,'done'=>true,'doneAt'=>Clock::iso()]);
+                return ['saved'=>true,'topic'=>$topic['name']];
+            }
+            $book = $this->books()[$args->userBookId] ?? null;
+            if (!$book || $args->fromPage > $args->toPage || $args->toPage > $book['totalPages']) {
+                throw new \DomainException('Kitap veya sayfa aralığı geçersiz.');
+            }
+            $range = [$this->user,$args->userBookId,$args->fromPage,$args->toPage];
+            if ($this->db->fetchOne("SELECT id FROM activity_logs WHERE user_id=? AND user_book_id=?
+                AND from_page=? AND to_page=? AND type='book_pages' AND deleted_at IS NULL",$range)) {
+                return ['saved'=>false,'alreadyRecorded'=>true];
+            }
+            return $this->logPages($book,$args->fromPage,$args->toPage,$insert);
+        });
+    }
+
     public function add(array $days): array
     {
         if (!$this->canAdd) throw new \DomainException('Yeni görev izni yok.');
         return $this->db->transaction(function () use ($days) {
             $this->db->fetchOne('SELECT id FROM users WHERE id=? FOR UPDATE', [$this->user]);
-            $sync = new SyncService($this->db,new ChangeLog($this->db));
-            $now = Clock::iso();
-            $insert = function (string $table, array $row) use ($sync,$now) {
-                $row += ['id'=>Uuid::v4(), 'createdAt'=>$now, 'updatedAt'=>$now];
-                $result = $sync->push($this->user,['deviceId'=>'zirve-mcp',
-                    'changes'=>[['table'=>$table,'op'=>'upsert','row'=>$row]]]);
-                if (($result['results'][0]['status'] ?? '') !== 'applied') {
-                    throw new \DomainException('Eşitleme çakışması. Hiçbir görev eklenmedi.');
-                }
-                return $row['id'];
-            };
+            $insert = $this->writer();
             $rowsByWeek = [];
             foreach ($days as $day) {
                 $date = new DateTimeImmutable($day->date);

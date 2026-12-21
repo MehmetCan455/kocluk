@@ -20,9 +20,9 @@ final class GeminiLink
         $this->origin = rtrim($origin, '/');
     }
 
-    public function metadata(Request $request): Response
+    public static function metadata(Request $request, string $origin): Response
     {
-        $url = $this->origin;
+        $url = rtrim($origin, '/');
         if ($request->path !== '/.well-known/oauth-authorization-server') {
             return Response::json(['resource' => "$url/mcp", 'authorization_servers' => [$url],
                 'scopes_supported' => [self::SCOPE], 'bearer_methods_supported' => ['header']]);
@@ -179,6 +179,13 @@ final class GeminiLink
         });
     }
 
+    public static function challenge(string $origin): Response
+    {
+        return Response::json(['error'=>'unauthorized'],401,[
+            'WWW-Authenticate'=>'Bearer resource_metadata="'.rtrim($origin, '/').'/.well-known/oauth-protected-resource/mcp", scope="'.self::SCOPE.'"',
+        ]);
+    }
+
     public function serve(Request $request): Response
     {
         $header = $request->header('Authorization') ?? '';
@@ -188,9 +195,7 @@ final class GeminiLink
                 WHERE u.deleted_at IS NULL AND g.access_hash=? AND g.access_until>UTC_TIMESTAMP()
                 AND g.expires_at>UTC_TIMESTAMP()', [hash('sha256',$m[1])]);
         }
-        if (!$row) return Response::json(['error'=>'unauthorized'],401,[
-            'WWW-Authenticate'=>'Bearer resource_metadata="'.$this->origin.'/.well-known/oauth-protected-resource/mcp", scope="'.self::SCOPE.'"',
-        ]);
+        if (!$row) return self::challenge($this->origin);
         // Discovery probes receive the same challenge as POST. We do not offer an SSE stream.
         if ($request->method !== 'POST') {
             return Response::json(['error'=>'method_not_allowed'], 405, ['Allow'=>'POST']);

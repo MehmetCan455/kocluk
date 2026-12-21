@@ -12,7 +12,7 @@ use Kocluk\Api\Tests\Support\TestDatabase;
 
 /**
  * Design §7.3: a general 300 requests/hour/IP limit sits in front of every
- * registered API route. Health is deliberately exempt so a probe still works
+ * registered API route. Health and public discovery are exempt so a probe still works
  * while the database is unavailable.
  */
 final class GeneralRateLimitTest extends ApiTestCase
@@ -46,6 +46,12 @@ final class GeneralRateLimitTest extends ApiTestCase
         $health = $app->handle(Request::create('GET', '/api/health'));
 
         self::assertSame(200, $health->status());
+        foreach (['/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-authorization-server'] as $path) {
+            self::assertSame(200, $app->handle(Request::create('GET', $path))->status());
+        }
+        self::assertSame(401, $app->handle(Request::create('POST', '/mcp'))->status());
+        self::assertSame(429, $app->handle(Request::create('POST', '/mcp', ['Authorization'=>'Bearer invalid']))->status());
+        self::assertSame(429, $app->handle(Request::create('POST', '/api/mcp/register'))->status());
         self::assertSame(300, $this->generalRows($database));
     }
 

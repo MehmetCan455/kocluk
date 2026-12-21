@@ -50,14 +50,18 @@ final class App
 
     /**
      * Design §7.3: a general 300 requests/hour/IP ceiling on top of the
-     * narrower per-route limits. Health is exempt so the load balancer can
-     * still probe the API while the database is unavailable.
+     * narrower per-route limits. Health and public OAuth discovery are stateless.
+     * Token checks and client registration still consume the general budget.
      */
     private const GENERAL_RATE_LIMIT = 300;
 
     private const GENERAL_RATE_WINDOW_SECONDS = 3600;
 
-    private const GENERAL_RATE_EXEMPT_PATHS = ['/api/health'];
+    private const DISCOVERY_PATHS = [
+        '/.well-known/oauth-protected-resource',
+        '/.well-known/oauth-protected-resource/mcp',
+        '/.well-known/oauth-authorization-server',
+    ];
 
     /**
      * Writes that must work before a session exists. When the browser is
@@ -113,14 +117,17 @@ final class App
         $this->addRoute('GET', '/api/health', $this->health(...));
         $this->addRoute('POST', '/api/mcp', fn(Request $request) => StudyMcp::handle($request, $this->siteOrigin()));
         $link = fn() => new GeminiLink($this->database(), $this->siteOrigin());
-        foreach (['oauth-protected-resource', 'oauth-protected-resource/mcp', 'oauth-authorization-server'] as $path) {
-            $this->addRoute('GET', '/.well-known/' . $path, fn(Request $r) => $link()->metadata($r));
-            $this->addRoute('HEAD', '/.well-known/' . $path, fn(Request $r) => $link()->metadata($r)->withoutBody());
+        foreach (self::DISCOVERY_PATHS as $path) {
+            $this->addRoute('GET', $path, fn(Request $r) => GeminiLink::metadata($r, $this->siteOrigin()));
+            $this->addRoute('HEAD', $path, fn(Request $r) => GeminiLink::metadata($r, $this->siteOrigin())->withoutBody());
         }
+        $serve = fn(Request $r) => $r->header('Authorization') === null
+            ? GeminiLink::challenge($this->siteOrigin())
+            : $link()->serve($r);
         foreach (['GET', 'POST'] as $method) {
-            $this->addRoute($method, '/mcp', fn(Request $r) => $link()->serve($r));
+            $this->addRoute($method, '/mcp', $serve);
         }
-        $this->addRoute('HEAD', '/mcp', fn(Request $r) => $link()->serve($r)->withoutBody());
+        $this->addRoute('HEAD', '/mcp', fn(Request $r) => $serve($r)->withoutBody());
         $this->addRoute('POST', '/api/mcp/register', fn(Request $r) => $link()->register($r));
         $this->addRoute('GET', '/api/mcp/authorize', fn(Request $r) => $link()->authorize($r));
         $this->addRoute('POST', '/api/mcp/token', fn(Request $r) => $link()->exchange($r));
@@ -154,7 +161,9 @@ final class App
             // Unknown paths and wrong verbs keep their stateless 404/405
             // behaviour; the general budget protects the real API surface.
             if (
-                !in_array($request->path, self::GENERAL_RATE_EXEMPT_PATHS, true)
+                $request->path !== '/api/health'
+                && !in_array($request->path, self::DISCOVERY_PATHS, true)
+                && !($request->path === '/mcp' && $request->header('Authorization') === null)
                 && isset($this->registered[$request->method . ' ' . $request->path])
             ) {
                 $this->rateLimiter()->assert(

@@ -1,6 +1,7 @@
 if (['sinavsonuclari', 'yks'].includes(page)) {
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;right:18px;bottom:22px;z-index:2147483646';
+  host.style.bottom = 'max(22px, env(safe-area-inset-bottom))';
   document.body.append(host);
   const root = host.attachShadow({ mode: 'closed' });
   root.innerHTML = `<style>
@@ -16,6 +17,13 @@ if (['sinavsonuclari', 'yks'].includes(page)) {
   label{padding:10px 0;justify-content:flex-start;border-top:1px solid #344052;cursor:pointer}
   input{width:17px;height:17px;accent-color:#4376ff;flex:none}
   footer{margin-top:12px}output{color:#cbdafa}
+  @media(max-width:600px),(max-height:550px){
+    section{width:min(400px,calc(100vw - 36px));max-height:calc(100vh - 100px);max-height:calc(100dvh - 100px - env(safe-area-inset-bottom));overflow:auto;padding:12px}
+    button{min-height:44px;padding:10px 12px}
+    input{width:22px;height:22px}
+    label{min-height:48px;overflow-wrap:anywhere}
+    footer{position:sticky;bottom:-12px;background:#161d2c;padding:6px 0}
+  }
   </style><section hidden><header><strong>Zirve’ye aktar</strong><button id="close" aria-label="Kapat">×</button></header>
   <article></article><output role="status"></output><footer><label><input type="checkbox">Tümü</label><button id="go"></button></footer></section><button id="toggle"></button>`;
   const $ = (s) => root.querySelector(s),
@@ -35,13 +43,14 @@ if (['sinavsonuclari', 'yks'].includes(page)) {
     toggle.textContent = busy ? 'Aktarım sürüyor…' : title;
     if (done) box.hidden = false;
   }
-  chrome.runtime.onMessage.addListener((m, s) => {
-    if (s.id === chrome.runtime.id && m.action === 'progress') progress(m.text, m.done);
+  ext.runtime.onMessage.addListener((m, s) => {
+    if (s.id === ext.runtime.id && m.action === 'progress') progress(m.text, m.done);
   });
   async function start(selection) {
     progress('Hazırlanıyor…', false);
     try {
-      await chrome.runtime.sendMessage({ action: 'start', selection });
+      if (!(await ext.runtime.sendMessage({ action: 'start', selection })))
+        progress('Aktarım sekmesi açılamadı. Tekrar dene.', true);
     } catch {
       progress('Sayfayı yenileyip tekrar dene.', true);
     }

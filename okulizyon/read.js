@@ -1,3 +1,4 @@
+const ext = globalThis.browser ?? globalThis.chrome;
 const page = new URL(location.href).searchParams.get('pg');
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(read, ms = 10000) {
@@ -129,8 +130,8 @@ async function read(message) {
     return videoURL(current[message.index].button);
   throw Error('Okulizyon sayfası değişti.');
 }
-chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (sender.id !== chrome.runtime.id || message.action === 'progress') return;
+ext.runtime.onMessage.addListener((message, sender, respond) => {
+  if (sender.id !== ext.runtime.id || message.action === 'progress') return;
   read(message).then(respond, (e) => respond({ error: e.message }));
   return true;
 });

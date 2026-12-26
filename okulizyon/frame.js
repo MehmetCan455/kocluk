@@ -67,6 +67,8 @@ async function capture(url, partial = true) {
   const object = URL.createObjectURL(await response.blob());
   const v = document.createElement('video');
   v.muted = true;
+  v.playsInline = true;
+  v.style.maxWidth = '100%';
   v.preload = 'auto';
   v.width = 320;
   document.body.append(v);

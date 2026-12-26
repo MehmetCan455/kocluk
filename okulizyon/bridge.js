@@ -1,5 +1,6 @@
-chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (sender.id !== chrome.runtime.id || !['save', 'ready'].includes(message.action)) return;
+const ext = globalThis.browser ?? globalThis.chrome;
+ext.runtime.onMessage.addListener((message, sender, respond) => {
+  if (sender.id !== ext.runtime.id || !['save', 'ready'].includes(message.action)) return;
   const id = crypto.randomUUID();
   const timer = setTimeout(
     () => finish({ error: 'Zirve yanıt vermedi.' }),

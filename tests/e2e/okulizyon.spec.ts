@@ -8,17 +8,51 @@ test('Denemeler sayfasından kurulabilir Okulizyon paketi indirilir', async ({ p
   await page.getByRole('link', { name: 'Denemeler', exact: true }).click();
   await page.getByRole('button', { name: 'Okulizyon Eklentisini Yükle' }).click();
   const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Chrome / Brave / Edge' }).click();
   await expect(dialog).toContainText('chrome://extensions');
   const pending = page.waitForEvent('download');
   await dialog.getByRole('link', { name: 'Eklentiyi indir (ZIP)' }).click();
   const download = await pending;
-  const archive = await JSZip.loadAsync(await readFile(await download.path()), { checkCRC32: true });
-  for (const name of ['manifest.json', 'worker.js', 'panel.js', 'read.js', 'job.html', 'job.js',
-    'bridge.js', 'video.js', 'frame.js', 'icon.png']) {
+  const archive = await JSZip.loadAsync(await readFile(await download.path()), {
+    checkCRC32: true,
+  });
+  for (const name of [
+    'manifest.json',
+    'worker.js',
+    'panel.js',
+    'read.js',
+    'job.html',
+    'job.js',
+    'bridge.js',
+    'video.js',
+    'frame.js',
+    'icon.png',
+  ]) {
     const packed = await archive.file(name)?.async('nodebuffer');
     const source = await readFile('okulizyon/' + name);
     if (name.endsWith('.png')) expect(packed).toEqual(source);
-    else expect(packed?.toString().replaceAll('\r\n', '\n')).toBe(source.toString().replaceAll('\r\n', '\n'));
+    else
+      expect(packed?.toString().replaceAll('\r\n', '\n')).toBe(
+        source.toString().replaceAll('\r\n', '\n'),
+      );
+  }
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const target of ['Firefox', 'Safari']) {
+    await dialog.getByRole('button', { name: target }).click();
+    await expect(dialog).toContainText(target === 'Firefox' ? 'Mozilla imzalı' : 'TestFlight');
+    const pendingTest = page.waitForEvent('download');
+    await dialog.getByRole('link', { name: target + ' test paketini indir (ZIP)' }).click();
+    const pkg = await JSZip.loadAsync(await readFile(await (await pendingTest).path()), {
+      checkCRC32: true,
+    });
+    const manifest = JSON.parse(await pkg.file('manifest.json')!.async('string'));
+    expect(manifest.background.scripts).toEqual(['worker.js']);
+    expect(manifest.background.service_worker).toBeUndefined();
+    expect(!!manifest.browser_specific_settings?.gecko_android).toBe(target === 'Firefox');
+    for (const file of Object.keys(archive.files).filter((f) => f !== 'manifest.json'))
+      expect(await pkg.file(file)?.async('nodebuffer')).toEqual(
+        await archive.file(file)?.async('nodebuffer'),
+      );
   }
 });
 
@@ -58,7 +92,12 @@ test('Okulizyon sonucu eşitlenir, görsel cihazda tek kopya kalır', async ({ p
         { key: 'tyt-turkce', correct: 39, wrong: 1, blank: 0 },
         { key: 'tyt-matematik', correct: 20, wrong: 0, blank: 20 },
         ...['tarih', 'cografya', 'din-kulturu', 'felsefe', 'fizik', 'kimya', 'biyoloji'].map(
-          (key, i) => ({ key: 'tyt-' + key, correct: 0, wrong: 0, blank: [5, 5, 5, 5, 7, 7, 6][i] }),
+          (key, i) => ({
+            key: 'tyt-' + key,
+            correct: 0,
+            wrong: 0,
+            blank: [5, 5, 5, 5, 7, 7, 6][i],
+          }),
         ),
       ],
       shots: [

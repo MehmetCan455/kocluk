@@ -1,5 +1,6 @@
+const ext = globalThis.browser ?? globalThis.chrome;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const send = (tab, message) => chrome.tabs.sendMessage(tab, message);
+const send = (tab, message) => ext.tabs.sendMessage(tab, message);
 const list = 'https://okulizyon.com/app2/ogrenci/?pg=sinavsonuclari';
 // Brave can defer video metadata until the extension tab becomes visible.
 async function waitForVideoTab() {
@@ -23,11 +24,11 @@ async function connect(tab, action) {
   );
 }
 async function temporary(url, fn) {
-  const { id } = await chrome.tabs.create({ url, active: false });
+  const { id } = await ext.tabs.create({ url, active: false });
   try {
     return await fn(id);
   } finally {
-    await chrome.tabs.remove(id).catch(() => {});
+    await ext.tabs.remove(id).catch(() => {});
   }
 }
 function match(result, card) {
@@ -57,7 +58,7 @@ function completeBlanks(result) {
   for (const [key, count] of missing) rows.push({ key, correct: 0, wrong: 0, blank: count });
 }
 async function run() {
-  const job = await chrome.runtime.sendMessage({ action: 'claim', id: location.hash.slice(1) });
+  const job = await ext.runtime.sendMessage({ action: 'claim', id: location.hash.slice(1) });
   if (!job) throw Error('Aktarımı Okulizyon’dan yeniden başlat.');
   const lines = [];
   let success = 0;
@@ -67,10 +68,8 @@ async function run() {
     await send(job.source, { action: 'progress', text, done }).catch(() => {});
   }
   try {
-    const current = await chrome.tabs.getCurrent();
-    if (!current.active) await chrome.tabs.update(current.id, { active: true });
     await status('Zirve hesabı kontrol ediliyor…');
-    const target = await chrome.tabs.create({
+    const target = await ext.tabs.create({
       url: 'https://zirveacademy.com/#/denemeler',
       active: false,
     });
@@ -150,6 +149,8 @@ async function run() {
   } catch (e) {
     await status(e.message, true);
   }
-  window.close();
+  const current = await ext.tabs.getCurrent();
+  if (current?.id != null) await ext.tabs.remove(current.id);
+  else window.close();
 }
 run().catch((e) => (document.querySelector('#status').textContent = e.message));

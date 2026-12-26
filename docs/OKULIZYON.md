@@ -16,7 +16,21 @@ Bu sürüm, Zirve’deki aktarım desteği yayımlandıktan sonra çalışır. �
 - Video yoksa, okunamazsa veya uygun kare bulunmazsa deneme yine kaydedilir. Fotoğraflar o cihazdaki tarayıcı profilinde ilgili hesapta kalır. Denemeler Zirve’nin normal eşitlemesini kullanır.
 - Eklenti Okulizyon parolasını veya çerezlerini istemez. Sınav bağlantıları ve video adresleri Zirve’ye gönderilmez. Yalnızca erişim ve kullanım iznin olan içeriklerle kullan.
 
+## Firefox ve Safari
+
+1.0.2 sürümünde iki ayrı test paketi bulunur. ZIP dosyaları telefona doğrudan kurulmaz.
+
+- Firefox masaüstünde `about:debugging#/runtime/this-firefox` sayfasından geçici eklenti yükleme seçeneğiyle Firefox ZIP’ini seç. Firefox yeniden başladığında geçici kurulum sonlanır.
+- Firefox Android için Firefox ZIP’ini [Mozilla geliştirici merkezinde](https://addons.mozilla.org/developers/) imzalat. Mağaza dışında dağıtım için de imzalı XPI gerekir. [Mozilla kurulum yönergesi](https://extensionworkshop.com/documentation/publish/install-self-distributed/)
+- Mac’te [Safari geçici test yönergesini](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension) izle. iPhone ve iPad dağıtımı için Apple Developer üyeliğiyle [App Store Connect paketleyicisine](https://developer.apple.com/documentation/safariservices/packaging-and-distributing-safari-web-extensions-with-app-store-connect) Safari ZIP’ini yükle. TestFlight ile gerçek cihazda doğrula.
+- İki sitede de aynı tarayıcıda oturum aç. Yalnızca gerekli sitelere erişim ver. Aktarım sekmesini açık tut. Çözüm videolarının erişim izni, iOS bellek sınırları ve arka plan sekmelerinin duraklatılması gerçek cihazlarda ayrıca sınanmalıdır.
+
 ## Yerel testler
+
+- `node scripts/package-okulizyon.mjs` ortak kaynaklardan üç ZIP üretir. Firefox ve Safari testleri için bu komutu Playwright testlerinden sonra tekrar çalıştır.
+- `npx web-ext lint -s test-results/packages/firefox` Mozilla paketini denetler.
+- `node scripts/okulizyon-smoke.mjs firefox` geçici masaüstü Firefox profilinde örnek videoyla tekli ve toplu aktarımı sınar. Playwright Firefox, FFmpeg, selenium-webdriver ve GECKODRIVER değişkeninde geckodriver yolu gerekir.
+- `node scripts/okulizyon-smoke.mjs safari` WebKit motorunda dokunmatik paneli taklit edilmiş eklenti mesajlarıyla sınar. Apple’ın eklenti çalışma ortamını içermez.
 
 - `node scripts/okulizyon-smoke.mjs` Chromium ve FFmpeg ile yerel örnek sayfaları, seçimi, tarih eşleştirmeyi ve örnek videodan kare almayı sınar.
 - `npx vitest run src/features/okulizyon` kayıt ve tekrar kontrolünü çalıştırır.

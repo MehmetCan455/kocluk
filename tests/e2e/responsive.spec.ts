@@ -82,6 +82,26 @@ test('360 px genişlikte sayfalarda yatay kaydırma olmaz', async ({ page }) => 
   }
 });
 
+test('Uzun isimli deneme kartı ve grafiği telefon genişliğine sığar', async ({ page }) => {
+  await completeOnboarding(page, TEST_NAME, 'Tümü');
+  const name = 'MEBİ YKS DENEMELERİ 2026-2027 TÜRKİYE GENELİ TYT 2';
+  await createTytExam(page, name);
+  const card = page.getByRole('link').filter({ hasText: name });
+  await expect(card).toBeVisible();
+  await expect(page.getByRole('img', { name: 'TYT net trend grafiği' })).toBeVisible();
+  for (const width of [360, 320, 375, 390, 412, 640, 768, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    const bounds = await card.evaluate((el) => ({
+      page: document.documentElement.scrollWidth,
+      card: el.getBoundingClientRect().right,
+      net: el.querySelector('.text-right')!.getBoundingClientRect().right,
+    }));
+    expect.soft(bounds.page, String(width)).toBeLessThanOrEqual(width);
+    expect.soft(bounds.card, String(width)).toBeLessThanOrEqual(width);
+    expect.soft(bounds.net, String(width)).toBeLessThanOrEqual(width);
+  }
+});
+
 test('Uzun deneme adı ve grafik ana sayfayı genişletmez', async ({ page }) => {
   await completeOnboarding(page, TEST_NAME, 'Tümü');
 

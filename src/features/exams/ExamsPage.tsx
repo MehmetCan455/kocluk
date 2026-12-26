@@ -536,7 +536,7 @@ export function ExamsPage() {
               onChange={(event) =>
                 setBranchSelection(event.target.value as BranchExamKey | '')
               }
-              className="min-h-11 rounded-xl border border-line bg-canvas px-3 text-sm text-fg"
+              className="min-h-11 min-w-0 max-w-full rounded-xl border border-line bg-canvas px-3 text-sm text-fg"
             >
               {branchOptions.map((option) => (
                 <option key={option.key} value={option.key}>
@@ -564,7 +564,7 @@ export function ExamsPage() {
               description="Branş seçimini değiştirebilir veya yeni bir branş denemesi ekleyebilirsin."
             />
           ) : (
-            <ul className="grid gap-3 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {branchRows.map(({ exam, results, totalNet }) => (
                 <li key={exam.id}>
                   <ExamCard
@@ -596,12 +596,12 @@ export function ExamsPage() {
                 description={`${chartSeries.points.length} ${chartType} denemesi`}
                 ariaLabel={chartAriaLabel}
                 headerAction={
-                  <div className="flex flex-wrap items-start gap-2">
+                  <div className="flex min-w-0 max-w-full flex-wrap items-start gap-2">
                     <select
                       aria-label="Grafik dersi"
                       value={selectedSubject?.id ?? ''}
                       onChange={(event) => setChartSubjectId(event.target.value)}
-                      className="min-h-11 rounded-xl border border-line bg-canvas px-3 text-sm text-fg"
+                      className="min-h-11 min-w-0 max-w-full rounded-xl border border-line bg-canvas px-3 text-sm text-fg"
                     >
                       <option value="">Toplam net</option>
                       {visibleChartSubjects.map((subject) => (
@@ -658,7 +658,7 @@ export function ExamsPage() {
               description="Farklı bir tür seçebilir veya yeni bir deneme ekleyebilirsin."
             />
           ) : (
-            <ul className="grid gap-3 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {visibleRows.map(({ exam, results, totalNet }) => (
                 <li key={exam.id}>
                   <ExamCard

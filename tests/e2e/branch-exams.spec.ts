@@ -10,18 +10,19 @@ test('branş denemesi eklenir, ayrı sekmede grafiklenir ve ana istatistiğe gir
   await page.getByRole('button', { name: 'Branş', exact: true }).click();
   await page.getByRole('link', { name: 'Yeni deneme' }).click();
   await page.getByRole('button', { name: 'Branş denemesi' }).click();
-  await page.getByLabel('Deneme adı').fill('TYT Sosyal 1');
+  const name = 'TYT Sosyal 1 TÜRKİYE GENELİ UZUN İSİMLİ BRANŞ DENEMESİ';
+  await page.getByLabel('Deneme adı').fill(name);
   await page.getByLabel('Branş').selectOption('tyt-sosyal');
   await page.getByLabel('Sosyal doğru').fill('15');
   await page.getByLabel('Sosyal yanlış').fill('3');
   await page.getByRole('button', { name: 'Kaydet' }).click();
 
-  await expect(page.getByRole('heading', { level: 1, name: 'TYT Sosyal 1' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Branş', exact: true })).toBeVisible();
 
   // The branch exam must survive a full reload, not just the in-memory flow.
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'TYT Sosyal 1' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Branş', exact: true })).toBeVisible();
 
   // The detail page's own "Denemeler" link is the breadcrumb; the bottom nav
@@ -42,6 +43,9 @@ test('branş denemesi eklenir, ayrı sekmede grafiklenir ve ana istatistiğe gir
 
   await page.getByRole('button', { name: 'Branş', exact: true }).click();
   await expect(page.getByRole('link', { name: /TYT Sosyal 1.*14,25 net/ })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expect(page.getByText(name, { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await expect(page.getByText('TYT Sosyal branş denemeleri')).toBeVisible();
 
   await page.getByRole('button', { name: 'TYT', exact: true }).click();

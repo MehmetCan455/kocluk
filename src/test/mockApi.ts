@@ -105,7 +105,7 @@ export function installMockApi(routes: Record<string, MockApiReply>): MockApi {
       calls.push(call);
 
       const key = `${method} ${path}`;
-      const reply = routes[key];
+      const reply = routes[key] ?? (key === 'POST /api/sync/photos' ? { body: { rows: [] } } : undefined);
 
       if (reply === undefined) {
         throw new Error(`Beklenmeyen API çağrısı: ${key}`);

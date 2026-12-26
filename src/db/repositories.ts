@@ -1074,7 +1074,7 @@ export async function deletePhotos(ids: string[]): Promise<void> {
     return;
   }
   await db.transaction('rw', db.photos, db.photoSearch, db.syncMeta, async () => {
-    if ((await db.syncMeta.get('photoSyncEnabled'))?.value === true) {
+    if ((await db.syncMeta.get('photoSyncEnabled'))?.value !== false) {
       await db.syncMeta.bulkPut(ids.map(id=>({key:'photoDelete:'+id,value:true})));
     }
     await db.photos.bulkDelete(ids);

@@ -1722,12 +1722,14 @@ test('geri yükleme cihaz kimliğini korur ve snapshot ı ilk push otoritesi yap
 
   const exported = await exportBackup();
   await db.syncMeta.put({ key: 'deviceId', value: 'device-abc' });
+  await db.syncMeta.put({ key: 'photoSyncEnabled', value: false });
   await db.syncMeta.put({ key: 'lastChangeId', value: 99 });
 
   await importBackup(new File([exported], 'geri-yukle.zip'));
 
   // The device identity is not backup data and must survive the table clear.
   expect((await db.syncMeta.get('deviceId'))?.value).toBe('device-abc');
+  expect((await db.syncMeta.get('photoSyncEnabled'))?.value).toBe(false);
   // A restored snapshot is the local push authority: settings sync opens and
   // every restored synced row is queued, so the next run uploads it.
   expect((await db.syncMeta.get('initialPullDone'))?.value).toBe(true);

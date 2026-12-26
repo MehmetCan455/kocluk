@@ -18,7 +18,7 @@ Bu bağımsız uzantı Zirve Akademi ile çalışır. Okulizyon’un resmî ür�
 
 Aktarımı kullanıcı başlatır. Uzantı Okulizyon öğrenci sayfasındaki sınav listesini ve seçilen sonuçları okur. Sınav adı, türü, tarihi ve ders bazındaki doğru, yanlış ve boş sayıları açık Zirve Akademi hesabına kaydedilir ve zirveacademy.com ile eşitlenir.
 
-Yanlış sorular için Okulizyon’un sunduğu Orbim video adreslerinden görüntü alınmaya çalışılır. Görseller, soru numarası, konu ve doğru seçenek Zirve’nin aynı tarayıcıdaki yerel veritabanına kaydedilir. Zirve’de isteğe bağlı fotoğraf eşitlemesini açarsan uygulama mevcut ve yeni soru görsellerini hesabına yükler. Uzantı Okulizyon parolasını istemez ve reklam ya da analiz hizmeti kullanmaz.
+Yanlış sorular için Okulizyon’un sunduğu Orbim video adreslerinden görüntü alınmaya çalışılır. Görseller, soru numarası, konu ve doğru seçenek Zirve’nin aynı tarayıcıdaki yerel veritabanına kaydedilir. Zirve mevcut ve yeni soru görsellerini varsayılan olarak hesabınla eşitler. Ayarlar → Veriler bölümünden bu cihaz için kapatabilirsin. Uzantı Okulizyon parolasını istemez ve reklam ya da analiz hizmeti kullanmaz.
 
 Denemeleri ve fotoğrafları Zirve’de ilgili ekrandan silebilirsin. Eşitleme açıkken silme işlemi eşitlemeye katılan diğer cihazlara da yansır. Hesap verileri ve iletişim bilgileri [Zirve Akademi gizlilik sayfasında](https://zirveacademy.com/#/gizlilik) yer alır.
 

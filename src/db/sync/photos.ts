@@ -25,7 +25,7 @@ function decode(data: string) {
 }
 
 export async function hasPhotoChanges(db: KoclukDB) {
-  if ((await getMeta(db, 'photoSyncEnabled')) !== true) return false;
+  if ((await getMeta(db, 'photoSyncEnabled')) === false) return false;
   if (await db.syncMeta.where('key').startsWith('photoDelete:').count()) return true;
   const items = await db.photoSearch.toArray();
   const seen = await db.syncMeta.bulkGet(items.map((row) => 'photoSeen:' + row.id));
@@ -36,7 +36,7 @@ export async function hasPhotoChanges(db: KoclukDB) {
 
 export async function syncPhotos(db: KoclukDB, api: PushApiClient, csrf: string) {
   const userId = syncUserId(db);
-  const enabled = async () => (await getMeta(db, 'photoSyncEnabled')) === true;
+  const enabled = async () => (await getMeta(db, 'photoSyncEnabled')) !== false;
   if (!userId || !(await enabled())) return;
   const send = <T>(op: string, body: object = {}) =>
     api.post<T>('/api/sync/photos', { userId, op, ...body }, csrf);

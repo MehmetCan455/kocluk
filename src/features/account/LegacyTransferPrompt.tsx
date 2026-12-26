@@ -388,7 +388,7 @@ export function LegacyTransferPrompt({ userId, children }: LegacyTransferPromptP
       </p>
       <p className="text-sm text-muted">
         Aynı kimlikli kayıtlar güncellenir; üst kaydı bulunmayan bağlı kayıtlar
-        atlanabilir ve atlanan sayısı aktarım sonunda gösterilir. Fotoğraf eşitlemesi isteğe bağlıdır. Diğer ekler cihazda kalır. Eski veritabanı hiçbir
+        atlanabilir ve atlanan sayısı aktarım sonunda gösterilir. Fotoğraf eşitlemesi varsayılan olarak açıktır. Diğer ekler cihazda kalır. Eski veritabanı hiçbir
         seçenekte silinmez.
       </p>
 

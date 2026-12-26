@@ -144,6 +144,7 @@ class FakeSyncServer implements SyncApiClient {
   }
 
   async post<T>(path: string, body?: unknown): Promise<T> {
+    if (path === '/api/sync/photos') return { rows: [] } as T;
     this.calls.push(`POST ${path}`);
     if (this.networkDown) {
       throw new ApiError(0, 'network_error', 'Sunucuya ulaşılamadı.');

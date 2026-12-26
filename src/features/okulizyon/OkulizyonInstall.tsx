@@ -111,7 +111,7 @@ export function OkulizyonInstall() {
             </li>
           </ol>
           <p className="text-muted">
-            Denemeler hesabınla eşitlenir. Soru görsellerini de eşitlemek için her cihazda Ayarlar → Veriler bölümünden fotoğraf eşitlemesini aç.
+            Denemeler hesabınla eşitlenir. Soru görselleri de otomatik eşitlenir. Bu cihazda eşitlemeyi Ayarlar → Veriler bölümünden kapatabilirsin.
           </p>
         </div>
       </Modal>

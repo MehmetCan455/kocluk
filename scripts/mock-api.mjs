@@ -463,6 +463,7 @@ function emptyData() {
     sessions: [],
     emailVerifications: [],
     passwordResets: [],
+    photos: {},
     changeLog: {},
     tables,
   };
@@ -482,6 +483,7 @@ export function normalizeData(data) {
       ? data.emailVerifications
       : [],
     passwordResets: Array.isArray(data.passwordResets) ? data.passwordResets : [],
+    photos: isRecord(data.photos) ? data.photos : {},
     changeLog: isRecord(data.changeLog) ? data.changeLog : {},
     tables: {},
   };
@@ -1595,6 +1597,7 @@ function createApp(dataFile, quiet) {
       data.passwordResets = data.passwordResets.filter(
         (row) => row.userId !== user.id,
       );
+      delete data.photos[user.id];
       delete data.changeLog[user.id];
       for (const table of SYNCED_TABLES) {
         delete data.tables[table][user.id];
@@ -1643,6 +1646,27 @@ function createApp(dataFile, quiet) {
             .slice(0, 10)}.json"`,
         },
       );
+    },
+
+    'POST /api/sync/photos': (context) => {
+      const { user } = requireSession(context);
+      const { userId, op, id, photo, revision } = readJson(context);
+      if (userId !== user.id) throw new ApiError(403, 'account_changed', 'Hesap değişti.');
+      const photos = data.photos[userId] ??= {};
+      const ok = body => sendJson(context.response, 200, body);
+      if (op === 'list') return ok({ rows: Object.values(photos).map(row => ({
+        id: row.id, revision: row.revision, removed: Number(!row.photo),
+      })) });
+      if (!/^[a-f0-9-]{36}$/.test(id)) throw new ApiError(422, 'invalid_photo', 'Geçersiz kimlik.');
+      const old = photos[id];
+      if (op === 'get' && old) return ok(old);
+      if (!['put','delete'].includes(op)) throw new ApiError(404, 'not_found', 'Bulunamadı.');
+      if (old && !old.photo) return ok({ removed: true, revision: old.revision });
+      if (op === 'put' && revision !== (old?.revision ?? 0)) return ok({ conflict: true });
+      const next = (old?.revision ?? 0) + 1;
+      photos[id] = { id, revision: next, photo: op === 'delete' ? null : photo };
+      persist();
+      return ok({ revision: next, removed: op === 'delete' });
     },
 
     'POST /api/sync/push': (context) => {

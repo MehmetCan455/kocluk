@@ -71,9 +71,10 @@ test('iki cihazda eski fotoğraf, çevrimdışı düzenleme, tekrar eşitleme ve
     },
   };
   const sync = (db: KoclukDB) => syncPhotos(db, api, 'token');
+  await setMeta(a, 'photoSyncEnabled', false);
   await sync(a);
   expect(calls).toEqual([]);
-  for (const db of [a, b]) await setMeta(db, 'photoSyncEnabled', true);
+  await a.syncMeta.delete('photoSyncEnabled');
   await sync(a);
   expect(wire).toMatchObject({ blob: btoa('image'), thumbBlob: btoa('thumb') });
   await sync(b);

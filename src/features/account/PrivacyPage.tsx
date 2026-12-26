@@ -22,7 +22,7 @@ const SECTIONS: ReadonlyArray<{ title: string; body: readonly string[] }> = [
       'Hesap verileri: e-posta adresi, görünen ad, şifrenin geri döndürülemez özeti, hesap oluşturma ve son güncelleme zamanı, aydınlatma metni sürümü ve onay zamanı.',
       'Çalışma verileri: dersler, konular, denemeler ve netler, raf kitapları ve okuma aralıkları, haftalık planlar, görevler ve notlar.',
       'Teknik veriler: oturum kaydı, oturumun son görülme zamanı, güvenlik için tutulan sınırlı bağlantı bilgileri ve günlük bildirimi açtıysan bildirim abonelik adresi.',
-      'Yanlış Defteri fotoğrafları varsayılan olarak cihazda kalır. Ayarlar → Veriler bölümünde eşitlemeyi açarsan mevcut ve yeni soru görselleri, notları ve çözüm bilgileri hesabında saklanır ve bu seçeneği açtığın diğer cihazlara indirilir. Not ve çizelge ekleri cihazda kalır.',
+      'Yanlış Defteri fotoğrafları varsayılan olarak eşitlenir. Mevcut ve yeni soru görselleri, notları ve çözüm bilgileri hesabında saklanır ve giriş yaptığın cihazlara indirilir. Bu cihazda eşitlemeyi Ayarlar → Veriler bölümünden kapatabilirsin. Not ve çizelge ekleri cihazda kalır.',
     ],
   },
   {

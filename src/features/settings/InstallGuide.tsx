@@ -113,7 +113,7 @@ export function InstallGuide() {
           <h2 className="text-base font-semibold">Uygulamayı kur</h2>
           <p className="text-sm text-muted">
             Zirve Akademi’yi ana ekranına ekle; tam ekran açılır ve ilk yüklemeden
-            sonra çevrimdışı çalışır. Verilerin yalnızca bu cihazda kalır.
+            sonra çevrimdışı çalışır. İnternet bağlantın geri geldiğinde hesabınla eşitleme devam eder.
           </p>
         </div>
       </div>

@@ -10,7 +10,7 @@ export function PhotoSyncPanel({ userId }: { userId: string }) {
   const db = getActiveDbOrNull();
   const sync = useSyncOptional();
   const enabled = useLiveQuery(
-    async () => db && (await getMeta(db, 'photoSyncEnabled')) === true,
+    async () => db && (await getMeta(db, 'photoSyncEnabled')) !== false,
     [db],
   );
   const [error, setError] = useState(false);
@@ -41,7 +41,7 @@ export function PhotoSyncPanel({ userId }: { userId: string }) {
         />
       </label>
       <p className="text-sm text-muted">
-        Her cihazda ayrı aç. Mevcut ve yeni fotoğraflar, Okulizyon görselleri, notlar ve
+        Tüm cihazlarda varsayılan olarak açık. Mevcut ve yeni fotoğraflar, Okulizyon görselleri, notlar ve
         çözüm bilgileri hesabına yüklenir. İlk eşitleme için uygulamayı açık tut.
       </p>
       <p className="text-sm text-muted">

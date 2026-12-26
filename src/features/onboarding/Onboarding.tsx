@@ -254,7 +254,7 @@ export function Onboarding() {
             </dl>
             <p className="text-xs text-muted">
               Verilerin hesabında ve bu cihazda saklanır; cihazların arasında eşitlenir.
-              Fotoğraf eşitlemesi isteğe bağlıdır. Diğer ekler cihazda kalır. Reklam ve üçüncü taraf
+              Yanlış Defteri fotoğrafları otomatik eşitlenir. Diğer ekler cihazda kalır. Reklam ve üçüncü taraf
               izleme yoktur. Eski cihaz verilerini daha sonra Ayarlar → Hesap
               bölümünden aktarabilirsin.
             </p>

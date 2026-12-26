@@ -1193,7 +1193,9 @@ export async function importBackup(file: File): Promise<ImportBackupResult> {
 
     await db.transaction('rw', db.tables, async (transaction) => {
       markRemoteTransaction(transaction);
+      const photoPreference = await db.syncMeta.get('photoSyncEnabled');
       await Promise.all(db.tables.map((table) => table.clear()));
+      if (photoPreference) await db.syncMeta.put(photoPreference);
       await db.settings.bulkPut(restored.settings);
       await db.subjects.bulkPut(restored.subjects);
       await db.topics.bulkPut(restored.topics);

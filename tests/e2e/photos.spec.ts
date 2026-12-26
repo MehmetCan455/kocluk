@@ -112,40 +112,28 @@ test('yanlış konu sıralaması etiketli soruları filtreler', async ({ page })
   await expect(page.getByRole('button', { name: /İkinci soru/ })).toHaveCount(0);
 });
 
-test('iki ayrı tarayıcı profilinde isteğe bağlı fotoğraf aktarımı', async ({
+test('iki ayrı tarayıcı profilinde otomatik fotoğraf aktarımı', async ({
   page,
   browser,
   baseURL,
 }) => {
-  let photo: Record<string, unknown> | undefined;
-  const setup = async (device: typeof page) => {
-    await device.route('**/api/sync/photos', async (route) => {
-      const input = route.request().postDataJSON();
-      if (input.op === 'put') photo = input.photo;
-      const rows = photo ? [{ id: photo.id, revision: 1, removed: 0 }] : [];
-      await route.fulfill({
-        json: input.op === 'list' ? { rows } : { revision: 1, photo },
-      });
-    });
-  };
-  const enable = async (device: typeof page) => {
+  const checkDefault = async (device: typeof page) => {
     await device.getByRole('link', { name: 'Ayarlar', exact: true }).click();
     await openSettingsTab(device, 'Veriler');
     const box = device.getByRole('checkbox', {
       name: 'Yanlış Defteri fotoğraflarını eşitle',
     });
-    await expect(box).not.toBeChecked();
-    await box.click();
     await expect(box).toBeChecked();
   };
-  await setup(page);
   await completeOnboarding(page);
   await page.getByRole('link', { name: 'Yanlışlar', exact: true }).click();
+  const sent = page.waitForResponse(response =>
+    response.url().endsWith('/api/sync/photos') && response.request().postDataJSON()?.op === 'put' && response.ok()
+  );
   await uploadPhoto(page, { examType: 'TYT', subject: 'Matematik', note: 'İki profil' });
+  await sent;
   await expect(page.getByRole('button', { name: /İki profil/ })).toBeVisible();
-  expect(photo).toBeUndefined();
-  await enable(page);
-  await expect.poll(() => photo?.correctOption).toBe('A');
+  await checkDefault(page);
   // Fresh accounts have hundreds of seed records, in batches of 100.
   const sync = page.getByRole('button', { name: 'Şimdi senkronize et' });
   for (let batch = 0; batch < 6; batch++) {
@@ -163,9 +151,8 @@ test('iki ayrı tarayıcı profilinde isteğe bağlı fotoğraf aktarımı', asy
   });
   try {
     const mobile = await second.newPage();
-    await setup(mobile);
     await mobile.goto('./');
-    await enable(mobile);
+    await checkDefault(mobile);
     await mobile.getByRole('link', { name: 'Yanlışlar', exact: true }).click();
     const tile = mobile.getByRole('button', { name: /İki profil/ });
     await expect(tile).toBeVisible();

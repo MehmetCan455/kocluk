@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Okulizyon’dan Zirve’ye",
   "description": "Seçtiğin YKS sonuçlarını ve erişilebilir yanlış soru görsellerini Zirve Akademi’ye aktarır.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "icons": { "128": "icon.png" },
   "host_permissions": [
     "https://orbim-video-deneme.8fab51375ee5e3c080557e42634ae382.r2.cloudflarestorage.com/*"

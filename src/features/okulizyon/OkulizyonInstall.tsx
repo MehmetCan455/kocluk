@@ -18,8 +18,8 @@ export function OkulizyonInstall() {
             Eklentiyi bilgisayarında ZIP dosyasından kurabilirsin.
           </p>
           <a
-            href={import.meta.env.BASE_URL + 'zirve-okulizyon-1.0.0.zip'}
-            download="Zirve-Okulizyon-1.0.0.zip"
+            href={import.meta.env.BASE_URL + 'zirve-okulizyon-1.0.1.zip'}
+            download="Zirve-Okulizyon-1.0.1.zip"
             className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent)] px-4 font-semibold text-[var(--accent-contrast)]"
           >
             <Download className="h-4 w-4" aria-hidden="true" />

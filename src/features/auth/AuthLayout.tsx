@@ -23,7 +23,7 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center gap-2 text-center">
           <img src={import.meta.env.BASE_URL + 'zirve.svg'} alt="" className="h-12 w-12" />
-          <span className="text-lg font-semibold tracking-tight">Zirve Akademi</span>
+          <span className="text-lg font-semibold tracking-tight text-[var(--accent)]">Zirve Akademi</span>
         </div>
 
         <Card className="space-y-6">

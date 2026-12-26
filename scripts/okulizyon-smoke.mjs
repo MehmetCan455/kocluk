@@ -5,6 +5,26 @@ import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
+import { runInNewContext } from 'node:vm';
+
+const completeBlanks = runInNewContext(
+  readFileSync('okulizyon/job.js', 'utf8').split('run().catch')[0] + '\ncompleteBlanks',
+);
+const mebi = {
+  type: 'TYT', correct: 64, wrong: 20, blank: 36,
+  rows: [
+    ['turkce', 28, 8, 4], ['tarih', 3, 2, 0], ['cografya', 3, 2, 0],
+    ['felsefe', 5, 0, 0], ['din-kulturu', 3, 2, 0], ['matematik', 22, 6, 2],
+    ['geometri', 0, 0, 10],
+  ].map(([key, correct, wrong, blank]) => ({ key: 'tyt-' + key, correct, wrong, blank })),
+};
+completeBlanks({ ...mebi, wrong: 21, blank: 35 });
+assert.equal(mebi.rows.length, 7);
+completeBlanks(mebi);
+completeBlanks(mebi);
+assert.deepEqual(mebi.rows.slice(7).map(r => [r.key, r.blank]), [
+  ['tyt-fizik', 7], ['tyt-kimya', 7], ['tyt-biyoloji', 6],
+]);
 const dir = resolve('test-results/okulizyon');
 mkdirSync(dir, { recursive: true });
 execFileSync('ffmpeg', [

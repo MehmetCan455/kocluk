@@ -1,6 +1,14 @@
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const send = (tab, message) => chrome.tabs.sendMessage(tab, message);
 const list = 'https://okulizyon.com/app2/ogrenci/?pg=sinavsonuclari';
+// Brave can defer video metadata until the extension tab becomes visible.
+async function waitForVideoTab() {
+  while (document.hidden) {
+    await new Promise((resolve) =>
+      document.addEventListener('visibilitychange', resolve, { once: true }),
+    );
+  }
+}
 async function connect(tab, action) {
   for (let n = 0; n < 18; n++) {
     const response = await send(tab, { action }).catch(() => null);
@@ -30,16 +38,37 @@ function match(result, card) {
     (!result.name || result.name === card.name)
   );
 }
+// Okulizyon may omit entirely unanswered TYT sections from the subject table.
+function completeBlanks(result) {
+  const { type, rows, correct, wrong, blank } = result;
+  const total = (field) => rows.reduce((sum, row) => sum + row[field], 0);
+  if (type !== 'TYT' || correct + wrong + blank !== 120 ||
+      total('correct') !== correct || total('wrong') !== wrong || total('blank') >= blank) return;
+  const counts = {
+    turkce: 40, tarih: 5, cografya: 5, felsefe: 5, 'din-kulturu': 5,
+    matematik: 30, geometri: 10, fizik: 7, kimya: 7, biyoloji: 6,
+  };
+  const missing = new Map(Object.entries(counts).map(([name, count]) => ['tyt-' + name, count]));
+  for (const row of rows) {
+    if (missing.get(row.key) !== row.correct + row.wrong + row.blank) return;
+    missing.delete(row.key);
+  }
+  if ([...missing.values()].reduce((a, b) => a + b, 0) !== blank - total('blank')) return;
+  for (const [key, count] of missing) rows.push({ key, correct: 0, wrong: 0, blank: count });
+}
 async function run() {
   const job = await chrome.runtime.sendMessage({ action: 'claim', id: location.hash.slice(1) });
   if (!job) throw Error('Aktarımı Okulizyon’dan yeniden başlat.');
   const lines = [];
+  let success = 0;
   async function status(message, done = false) {
     const text = [...lines, message].join('\n');
     document.querySelector('#status').textContent = text;
     await send(job.source, { action: 'progress', text, done }).catch(() => {});
   }
   try {
+    const current = await chrome.tabs.getCurrent();
+    if (!current.active) await chrome.tabs.update(current.id, { active: true });
     await status('Zirve hesabı kontrol ediliyor…');
     const target = await chrome.tabs.create({
       url: 'https://zirveacademy.com/#/denemeler',
@@ -68,19 +97,28 @@ async function run() {
         await temporary(card.url, async (tab) => {
           const { questions, ...result } = await connect(tab, 'detail');
           if (!match(result, card)) throw Error('Liste ve detay eşleşmedi.');
+          completeBlanks(result);
           const shots = [];
+          let issue = '';
           let size = 0;
           for (const [index, q] of questions.entries()) {
-            await status(prefix + ' · Video ' + (index + 1) + '/' + questions.length);
+            if (document.hidden) {
+              await status('Devam etmek için Zirve aktarımı sekmesine dön.');
+              await waitForVideoTab();
+            }
+            await status(prefix + ' · Video ' + (index + 1) + '/' + questions.length +
+              ' · ' + shots.length + ' görsel hazır' + issue);
             try {
               const video = await send(tab, { action: 'video', index });
-              const image = video?.url && (await capture(video.url));
+              if (!video?.url) throw Error('Video açılamadı.');
+              await waitForVideoTab();
+              const image = await capture(video.url);
               if (image && size + image.length < 48000000) {
                 shots.push({ ...q, image });
                 size += image.length;
-              }
-            } catch {
-              /* Skip inaccessible videos. */
+              } else throw Error('Görsel sınırı aşıldı.');
+            } catch (e) {
+              issue = '\nSoru ' + q.number + ' · ' + (e.message || 'Video okunamadı.').slice(0, 90);
             }
           }
           const saved = await send(target.id, {
@@ -89,6 +127,7 @@ async function run() {
             payload: { ...result, name: card.name, date: card.date, shots },
           });
           if (!saved || saved.error) throw Error(saved?.error || 'Zirve yanıt vermedi.');
+          success++;
           lines.push(
             card.name +
               ' · ' +
@@ -99,7 +138,7 @@ async function run() {
               saved.existing +
               ' mevcut, ' +
               saved.missing +
-              ' görsel eksik' +
+              ' görsel eksik' + (saved.missing && !questions.length ? ' · Eşleşen çözüm videosu bulunamadı.' : saved.missing ? issue : '') +
               (saved.unsynced ? ' · Cihazda, eşitlemeyi kontrol et' : ''),
           );
         });
@@ -107,7 +146,7 @@ async function run() {
         lines.push(card.name + ' · ' + e.message);
       }
     }
-    await status('İşlem bitti. Sonuçları Zirve sekmesinde kontrol et.', true);
+    await status(success ? success + '/' + selection.length + ' deneme Zirve’de.' : 'Aktarım başarısız.', true);
   } catch (e) {
     await status(e.message, true);
   }

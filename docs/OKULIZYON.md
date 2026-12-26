@@ -6,7 +6,7 @@ Bu sürüm, Zirve’deki aktarım desteği yayımlandıktan sonra çalışır. �
 2. Brave’de brave://extensions, Chrome’da chrome://extensions veya Edge’de edge://extensions sayfasını aç.
 3. Geliştirici modunu aç. Paketlenmemiş öğe yükle seçeneğiyle manifest.json dosyasının bulunduğu klasörü seç.
 4. Okulizyon öğrenci ekranında Sınav Sonuçları sayfasını yenile. Sağ alttaki **Zirve’ye toplu aktar** düğmesinden istediğin denemeleri işaretle. Tek deneme için Göster ile detaya gir ve **Zirve’ye aktar** düğmesini kullan.
-5. İşlem bitene kadar açılan sekmeleri kapatma. Sonucu Zirve’nin Denemeler ve Yanlışlar ekranlarında incele. Eşitleme uyarısı varsa Zirve’de senkron durumunu kontrol et.
+5. İşlem bitene kadar Zirve aktarımı sekmesini ön planda tut. Başka sekmeye geçersen aktarım duraklayabilir. Sonucu Zirve’nin Denemeler ve Yanlışlar ekranlarında incele. Eşitleme uyarısı varsa Zirve’de senkron durumunu kontrol et.
 
 ## Kapsam
 

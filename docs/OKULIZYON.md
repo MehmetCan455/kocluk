@@ -47,5 +47,5 @@ Her seferinde bir tam deneme aktarılır. Pano otomatik okunmaz. Ham metin gönd
 Dağıtımda önce normal migration komutuyla `api/migrations/009_photo_sync.sql` tablosunu oluştur. API ve uygulamayı birlikte güncelle. Mozilla mağazasında fotoğrafların hiçbir zaman yüklenmediğini söyleyen eski açıklamayı da güncelle.
 
 - Aynı hesapla her cihazda Ayarlar → Veriler → Yanlış Defteri fotoğraflarını eşitle seçeneğini aç. İlk aktarım sırasında uygulamayı açık tut. Ayarı kapatmak mevcut kopyaları silmez.
-- Her fotoğraf için JPEG, küçük önizleme ve soru bilgileri tek istekte gönderilir. İstek sınırı 6 MiB, hesap başına kodlanmış içerik sınırı 256 MiB ve silinenler dahil toplam 20.000 kimliktir. Not ve çizelge ekleri kapsam dışıdır.
+- Her fotoğraf için JPEG, küçük önizleme ve soru bilgileri tek istekte gönderilir. İstek sınırı 6 MiB, hesap başına kodlanmış içerik sınırı 1 GiB ve silinenler dahil toplam 20.000 kimliktir. Not ve çizelge ekleri kapsam dışıdır.
 - Aynı fotoğraf eşzamanlı düzenlenirse sunucunun önce kabul ettiği sürüm korunur. Silme önceliklidir. Yerel verileri sıfırlamak sunucudaki fotoğrafları silmez. Tam arşiv için tüm fotoğraflar indirildikten sonra ZIP yedeği al.

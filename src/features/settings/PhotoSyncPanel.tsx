@@ -46,7 +46,7 @@ export function PhotoSyncPanel({ userId }: { userId: string }) {
       </p>
       <p className="text-sm text-muted">
         Eşitleme açıkken sildiğin fotoğraflar diğer cihazlardan da silinir. Kapatmak
-        aktarımı durdurur, kayıtlı kopyaları silmez. Hesap başına 256 MB alan vardır.
+        aktarımı durdurur, kayıtlı kopyaları silmez. Hesap başına 1 GB alan vardır.
       </p>
       {error && (
         <p role="alert" className="text-sm text-danger">

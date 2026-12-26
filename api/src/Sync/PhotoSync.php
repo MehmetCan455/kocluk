@@ -42,7 +42,7 @@ final class PhotoSync
             if ($payload !== null && ($input['revision'] ?? null) !== $revision) return ['conflict' => true];
             $size = strlen($payload ?? '');
             $usage = $this->db->fetchOne('SELECT SUM(size_bytes) AS total, COUNT(*) AS n FROM photo_sync WHERE user_id = ?', [$user]);
-            if ((!$row && $usage['n'] >= 20000) || ($size && $usage['total'] - ($row['size_bytes'] ?? 0) + $size > 268435456)) {
+            if ((!$row && $usage['n'] >= 20000) || ($size && $usage['total'] - ($row['size_bytes'] ?? 0) + $size > 1073741824)) {
                 throw new ApiException('photo_quota', 'Fotoğraf eşitleme alanı doldu.', 413);
             }
             $this->db->execute(

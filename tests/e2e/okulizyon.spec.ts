@@ -10,7 +10,9 @@ test('Denemeler sayfasından kurulabilir Okulizyon paketi indirilir', async ({ p
   await expect(page.getByRole('button', { name: 'Okulizyon’dan yapıştır' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Okulizyon Eklentisini Yükle' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Chrome / Brave / Edge' }).click();
+  await expect(dialog).toContainText('Chrome, Brave ve Edge');
+  await expect(dialog).not.toContainText(/Firefox|Safari/i);
+  await expect(dialog.getByRole('link')).toHaveCount(1);
   await expect(dialog).toContainText('chrome://extensions');
   const pending = page.waitForEvent('download');
   await dialog.getByRole('link', { name: 'Eklentiyi indir (ZIP)' }).click();
@@ -39,23 +41,8 @@ test('Denemeler sayfasından kurulabilir Okulizyon paketi indirilir', async ({ p
       );
   }
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const target of ['Firefox', 'Safari']) {
-    await dialog.getByRole('button', { name: target + ' (test)' }).click();
-    await expect(dialog).toContainText(target === 'Firefox' ? 'Firefox 140' : 'iPhone ve iPad için kurulum paketi yok');
-    const pendingTest = page.waitForEvent('download');
-    await dialog.getByRole('link', { name: target + ' test paketini indir (ZIP)' }).click();
-    const pkg = await JSZip.loadAsync(await readFile(await (await pendingTest).path()), {
-      checkCRC32: true,
-    });
-    const manifest = JSON.parse(await pkg.file('manifest.json')!.async('string'));
-    expect(manifest.background.scripts).toEqual(['worker.js']);
-    expect(manifest.background.service_worker).toBeUndefined();
-    expect(!!manifest.browser_specific_settings?.gecko_android).toBe(target === 'Firefox');
-    for (const file of Object.keys(archive.files).filter((f) => f !== 'manifest.json'))
-      expect(await pkg.file(file)?.async('nodebuffer')).toEqual(
-        await archive.file(file)?.async('nodebuffer'),
-      );
-  }
+  await expect(dialog).not.toContainText(/Firefox|Safari/i);
+  await expect(dialog.getByRole('link')).toHaveAttribute('href', /zirve-okulizyon-1\.0\.2\.zip$/);
 });
 
 test('Okulizyon sonucu eşitlenir, görsel cihazda tek kopya kalır', async ({ page }) => {

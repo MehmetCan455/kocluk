@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { completeOnboarding, TEST_NAME } from './helpers';
+import { completeOnboarding, createTytExam, TEST_NAME } from './helpers';
 
 const DAYS = [
   'Pazartesi',
@@ -82,10 +82,15 @@ test('360 px genişlikte sayfalarda yatay kaydırma olmaz', async ({ page }) => 
   }
 });
 
-test('390, 768 ve 1024 px ana sayfada yatay kaydırma olmaz', async ({ page }) => {
+test('Uzun deneme adı ve grafik ana sayfayı genişletmez', async ({ page }) => {
   await completeOnboarding(page, TEST_NAME, 'Tümü');
 
-  for (const width of [390, 768, 1024]) {
+  const name = 'MEBİ YKS DENEMELERİ 2026-2027 TÜRKİYE GENELİ TYT 2';
+  await createTytExam(page, name);
+  await page.goto('./#/');
+  await expect(page.getByText(name, { exact: true })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'TYT net trend grafiği' })).toBeVisible();
+  for (const width of [320, 360, 375, 390, 412, 768, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('./#/');
     await expect(page.getByRole('heading', { level: 1, name: 'Genel Bakış' })).toBeVisible();

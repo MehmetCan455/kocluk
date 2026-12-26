@@ -361,7 +361,7 @@ export function DashboardPage() {
 
   return (
     <section className="space-y-6">
-      <header className="space-y-2">
+      <header className="space-y-2 [overflow-wrap:anywhere]">
         <p className="text-sm font-medium text-[var(--accent)]">
           {name ? `Merhaba, ${name}` : 'Merhaba'}
         </p>
@@ -425,7 +425,7 @@ export function DashboardPage() {
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">Kitaplar</h2>
@@ -525,7 +525,7 @@ export function DashboardPage() {
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">Son denemeler</h2>
@@ -583,7 +583,7 @@ export function DashboardPage() {
 
         <Card className="space-y-4">
           <h2 className="text-lg font-semibold">Hızlı ekle</h2>
-          <ul className="grid gap-2">
+          <ul className="grid grid-cols-1 gap-2">
             <li>
               <Link to="/denemeler/yeni" className={quickAddLinkClass}>
                 <Plus className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />

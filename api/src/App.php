@@ -55,6 +55,11 @@ final class App
      */
     private const GENERAL_RATE_LIMIT = 300;
 
+    // Each photo is a separate request. Keep sync traffic independent of
+    // sign-in and session refresh, including during a first-device download.
+    private const SYNC_IP_LIMIT = 12000;
+    private const PHOTO_USER_LIMIT = 7200;
+
     private const GENERAL_RATE_WINDOW_SECONDS = 3600;
 
     private const DISCOVERY_PATHS = [
@@ -167,10 +172,15 @@ final class App
                 && !($request->path === '/mcp' && $request->header('Authorization') === null)
                 && isset($this->registered[$request->method . ' ' . $request->path])
             ) {
+                [$bucket, $limit] = match (true) {
+                    str_starts_with($request->path, '/api/sync/') => ['sync-ip', self::SYNC_IP_LIMIT],
+                    $request->path === '/api/auth/session' => ['session-ip', self::GENERAL_RATE_LIMIT],
+                    default => ['general', self::GENERAL_RATE_LIMIT],
+                };
                 $this->rateLimiter()->assert(
-                    'general',
+                    $bucket,
                     $request->ip,
-                    self::GENERAL_RATE_LIMIT,
+                    $limit,
                     self::GENERAL_RATE_WINDOW_SECONDS,
                 );
             }
@@ -482,7 +492,7 @@ final class App
     private function syncPhotos(Request $request): Response
     {
         $user = $this->currentSession($request)['userId'];
-        $this->rateLimiter()->assert('photos:' . $user, null, 3600, 3600, $user);
+        $this->rateLimiter()->assert('photos:' . $user, null, self::PHOTO_USER_LIMIT, self::GENERAL_RATE_WINDOW_SECONDS, $user);
         return Response::json((new Sync\PhotoSync($this->database()))->handle($user, $request->json()));
     }
 

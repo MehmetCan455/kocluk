@@ -338,7 +338,7 @@ export function NetTrendChart({
         <EmptyState title={emptyMessage} />
       ) : (
         <figure className="space-y-2">
-          <div role="img" aria-label={ariaLabel} className="h-56 sm:h-64">
+          <div role="img" aria-label={ariaLabel} className="relative h-56 sm:h-64 [&>canvas]:max-w-full">
             <Line
               data={data}
               options={options}

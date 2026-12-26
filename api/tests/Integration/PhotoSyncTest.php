@@ -11,6 +11,18 @@ final class PhotoSyncTest extends ApiTestCase
 {
     private const JPEG = '/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAACAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAj/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKpAB//Z';
 
+    public function test_photo_requests_do_not_exhaust_the_general_ip_limit(): void
+    {
+        $session = $this->register();
+        $body = ['op' => 'list', 'userId' => $this->payload($session)['user']['id']];
+        $headers = ['X-CSRF-Token' => $this->csrf($session)];
+        $jar = $this->jar($session);
+        for ($i = 0; $i < 301; $i++) {
+            self::assertSame(200, $this->post('/api/sync/photos', $body, $headers, $jar)->status());
+        }
+        self::assertSame($session->status(), $this->register(['email' => 'second@example.com'])->status());
+    }
+
     public function test_private_photo_revisions_and_deletion(): void
     {
         $account = $this->register();

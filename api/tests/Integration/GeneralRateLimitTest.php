@@ -11,8 +11,8 @@ use Kocluk\Api\Tests\Support\ApiTestCase;
 use Kocluk\Api\Tests\Support\TestDatabase;
 
 /**
- * Design §7.3: a general 300 requests/hour/IP limit sits in front of every
- * registered API route. Health and public discovery are exempt so a probe still works
+ * Design §7.3: a general 300 requests/hour/IP limit sits in front of ordinary
+ * API routes. Sync and session checks have independent IP budgets. Health and public discovery are exempt so a probe still works
  * while the database is unavailable.
  */
 final class GeneralRateLimitTest extends ApiTestCase
@@ -31,17 +31,26 @@ final class GeneralRateLimitTest extends ApiTestCase
 
         $app = $this->app();
 
-        $allowed = $app->handle(Request::create('GET', '/api/auth/session'));
+        $allowed = $app->handle(Request::create('GET', '/api/account/export'));
         self::assertSame(401, $allowed->status());
         self::assertSame(300, $this->generalRows($database));
 
-        $blocked = $app->handle(Request::create('GET', '/api/auth/session'));
+        $blocked = $app->handle(Request::create('GET', '/api/account/export'));
         $payload = $this->payload($blocked);
 
         self::assertSame(429, $blocked->status());
         self::assertSame('rate_limited', $payload['error']['code']);
         self::assertNotSame('', (string) $blocked->header('Retry-After'));
         self::assertSame(300, $this->generalRows($database));
+
+        // A full general budget must not prevent resuming an existing sync.
+        foreach (['/api/auth/session', '/api/sync/pull'] as $path) {
+            self::assertSame(401, $app->handle(Request::create('GET', $path))->status());
+        }
+        foreach (['sync-ip', 'session-ip'] as $bucket) {
+            $row = $database->fetchOne('SELECT COUNT(*) AS n FROM rate_limits WHERE bucket = ?', [$bucket]);
+            self::assertSame(1, (int) ($row['n'] ?? 0));
+        }
 
         $health = $app->handle(Request::create('GET', '/api/health'));
 
@@ -70,7 +79,7 @@ final class GeneralRateLimitTest extends ApiTestCase
         $app = $this->app();
         $response = $app->handle(Request::create(
             'GET',
-            '/api/auth/session',
+            '/api/account/export',
             [],
             '',
             [],

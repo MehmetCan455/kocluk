@@ -139,9 +139,9 @@ Açık güvenlik bulguları:
 - [x] Giriş: 10 / 15 dk / IP + e-posta özeti.
 - [x] Kayıt: 5 / saat / IP.
 - [x] Şifre sıfırlama: 3 / saat / e-posta, 10 / saat / IP; reset 5 / saat / IP.
-- [x] Senkron: push/pull 120 / saat / kullanıcı; status 60; full 5.
+- [x] Senkron: IP başına saatte 12.000 istek. Hesap başına saatte 600 push, 600 pull, 300 status, 15 full ve 7.200 fotoğraf isteği.
 - [x] E-posta doğrulama: 10 / saat / IP.
-- [x] Genel API: 300 / saat / IP; `/api/health` muaf. `GeneralRateLimitTest`
+- [x] Genel API: 300 / saat / IP. Oturum sorgusu için ayrı 300 / saat / IP. `/api/health` muaf. `GeneralRateLimitTest`
       hem 301. isteğin 429 + `Retry-After` döndüğünü hem health muafiyetini
       doğrular.
 - [ ] **Blocker:** Staging'de 11 hatalı girişte 429 ve `Retry-After` görüldü.

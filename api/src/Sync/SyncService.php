@@ -39,7 +39,7 @@ final class SyncService
 {
     public const MAX_CHANGES = 100;
 
-    public const RATE_LIMIT = 120;
+    public const RATE_LIMIT = 600;
 
     public const RATE_WINDOW_SECONDS = 3600;
 
@@ -49,11 +49,11 @@ final class SyncService
     /** Default and maximum page of GET /api/sync/pull. */
     public const PULL_LIMIT = 500;
 
-    public const PULL_RATE_LIMIT = 120;
+    public const PULL_RATE_LIMIT = 600;
 
-    public const STATUS_RATE_LIMIT = 60;
+    public const STATUS_RATE_LIMIT = 300;
 
-    public const FULL_RATE_LIMIT = 5;
+    public const FULL_RATE_LIMIT = 15;
 
     /** JSON body ceiling for GET /api/sync/full (spec §8.3). */
     public const MAX_FULL_PAYLOAD_BYTES = 20971520;

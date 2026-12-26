@@ -10,5 +10,5 @@ beforeEach(async () => {
 test('uygulama kabuğunu ve ana sayfayı gösterir', async () => {
   renderApp('/', { authUser: TEST_AUTH_USER });
   expect(await screen.findByRole('heading', { level: 1, name: 'Genel Bakış' })).toBeInTheDocument();
-  expect(screen.getAllByAltText('Zirve Akademi').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Zirve Akademi').length).toBeGreaterThan(0);
 });

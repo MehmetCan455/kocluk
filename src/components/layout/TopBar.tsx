@@ -20,7 +20,8 @@ export function TopBar({ onSearch }: TopBarProps) {
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-line bg-canvas/90 px-4 backdrop-blur">
       <Link to="/" className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl pr-2">
-        <img src={import.meta.env.BASE_URL + "favicon.svg"} alt="Zirve Akademi" className="h-11 w-11 rounded-xl bg-white p-1" />
+        <img src={import.meta.env.BASE_URL + 'zirve.svg'} alt="" className="h-8 w-8 shrink-0" />
+        <span className="sr-only min-[400px]:not-sr-only min-[400px]:text-sm min-[400px]:leading-tight min-[480px]:text-lg font-semibold tracking-tight">Zirve Akademi</span>
       </Link>
 
       <div className="flex items-center gap-1">

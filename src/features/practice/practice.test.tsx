@@ -433,7 +433,7 @@ test('cevaplar anında kaydedilir, bitince özet ve geçmiş görünür', async 
   ]);
 
   for (let step = 0; step < 3; step += 1) {
-    const image = await screen.findByRole('img');
+    const image = await screen.findByRole('img', { name: /^(Doğru|Yanlış|Boş) soru$/ });
     const label = image.getAttribute('alt') ?? '';
     const outcome = outcomes.get(label);
     expect(outcome).toBeTruthy();

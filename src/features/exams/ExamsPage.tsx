@@ -24,6 +24,7 @@ import {
 } from '@/features/dashboard/chartData';
 import { NetTrendChart } from '@/features/dashboard/NetTrendChart';
 import { OkulizyonInstall } from '@/features/okulizyon/OkulizyonInstall';
+import { PasteExam } from '@/features/okulizyon/PasteExam';
 import { formatNet } from '@/lib/format';
 import { branchesFor, getBranchExam, isBranchExam } from './branchConfig';
 import { isAytBranch, resolveAytAlan, type AytBranch } from './examConfig';
@@ -445,6 +446,7 @@ export function ExamsPage() {
             <Plus className="h-4 w-4" aria-hidden="true" />
             Yeni deneme
           </Link>
+          <PasteExam />
           <OkulizyonInstall />
         </div>
       </header>

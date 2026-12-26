@@ -16,6 +16,12 @@ Bu sürüm, Zirve’deki aktarım desteği yayımlandıktan sonra çalışır. �
 - Video yoksa, okunamazsa veya uygun kare bulunmazsa deneme yine kaydedilir. Fotoğraflar o cihazdaki tarayıcı profilinde ilgili hesapta kalır. Denemeler Zirve’nin normal eşitlemesini kullanır.
 - Eklenti Okulizyon parolasını veya çerezlerini istemez. Sınav bağlantıları ve video adresleri Zirve’ye gönderilmez. Yalnızca erişim ve kullanım iznin olan içeriklerle kullan.
 
+## Eklentisiz aktarım
+
+iPhone, iPad veya başka bir cihazda Okulizyon sınav detayını aç. Ders başlığından genel Toplam satırının sonuna kadar seçip kopyala. Zirve’de Denemeler → Okulizyon’dan yapıştır ile tabloyu gir. Sonuçları kontrol et, adı ve tarihi tamamla, sonra kaydet. Yıldız işaretli derslerin tamamı, gösterilmeyen dersler ile toplam boş sayısı birebir eşleştiği için boş kabul edilmiştir.
+
+Her seferinde bir tam deneme aktarılır. Pano otomatik okunmaz. Ham metin gönderilmez. Video bağlantıları kopyalanan tabloda bulunmadığından yanlış fotoğraflarını deneme detayından ayrıca ekleyebilirsin.
+
 ## Firefox ve Safari
 
 1.0.2 sürümünde iki ayrı test paketi bulunur. ZIP dosyaları telefona doğrudan kurulmaz.

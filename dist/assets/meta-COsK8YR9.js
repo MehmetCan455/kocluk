@@ -1,0 +1,1 @@
+var e=`initialPullDone`,t=`serverSettingsSeen`,n=`syncTableVersion`;async function r(e,t){return(await e.syncMeta.get(t))?.value}async function i(e,t,n){await e.syncMeta.put({key:t,value:n})}export{i as a,r as i,t as n,n as r,e as t};

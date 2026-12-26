@@ -3,6 +3,24 @@ import { completeOnboarding } from './helpers';
 import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 
+test('telefonda yapıştırılan tablo yalnızca onayla kaydedilir', async ({ page }) => {
+  await completeOnboarding(page);
+  await page.getByRole('link', { name: 'Denemeler', exact: true }).click();
+  await page.getByRole('button', { name: 'Okulizyon’dan yapıştır' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog
+    .getByLabel('Sonuç tablosu')
+    .fill('Ders Soru Doğru Yanlış Boş Net TYT Türkçe 40 28 8 4 26,00 Toplam: 120 28 8 84 26,00');
+  await dialog.getByText('Sonuçları kontrol et').click();
+  await expect(dialog.getByText(/26 net/)).toBeVisible();
+  await dialog.getByLabel('Deneme adı').fill('Mobil TYT');
+  await dialog.getByLabel('Deneme tarihi').fill('2026-11-17');
+  await dialog.getByText('Denemeyi kaydet').click();
+  await expect(dialog.getByText('Deneme kaydedildi.')).toBeVisible();
+  await dialog.getByText('Denemelere dön').click();
+  await expect(page.getByRole('link', { name: /Mobil TYT.*26,00 net/ })).toBeVisible();
+});
+
 test('Denemeler sayfasından kurulabilir Okulizyon paketi indirilir', async ({ page }) => {
   await completeOnboarding(page);
   await page.getByRole('link', { name: 'Denemeler', exact: true }).click();

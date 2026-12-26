@@ -13,7 +13,7 @@ Bu sürüm, Zirve’deki aktarım desteği yayımlandıktan sonra çalışır. �
 - Tam TYT ve 80 soruluk AYT toplamlarını denetler. Ders yapısı tanınmazsa, tarih kesin olarak eşleşmezse veya toplamlar uyuşmazsa kaydı durdurur. Tekli aktarımda tarih belirsizse listeden seç.
 - Aynı ad, tarih ve türdeki kayıt korunur. Sonuçlar eşleşirse eksik fotoğraflar yeniden denenir. Fotoğraf eşleştirmesi ders ve notun başındaki soru numarasını kullanır.
 - Her yanlış için erişilebilir Okulizyon video oynatıcısını açar. Desteklenen Orbim sunucusundan video geçici olarak belleğe alınır. Veri tüketimi yüksek olabilir. İlk 4,5 saniyede açık zemin ve baskı ayrıntısı arar. Giriş, yazı veya çözüm bulunan kareler seçilebilir. Görselleri gözden geçir.
-- Video yoksa, okunamazsa veya uygun kare bulunmazsa deneme yine kaydedilir. Fotoğraflar o cihazdaki tarayıcı profilinde ilgili hesapta kalır. Denemeler Zirve’nin normal eşitlemesini kullanır.
+- Video yoksa, okunamazsa veya uygun kare bulunmazsa deneme yine kaydedilir. Fotoğraf eşitlemesi her cihazda Ayarlar → Veriler bölümünden açılır. Denemeler Zirve’nin normal eşitlemesini kullanır.
 - Eklenti Okulizyon parolasını veya çerezlerini istemez. Sınav bağlantıları ve video adresleri Zirve’ye gönderilmez. Yalnızca erişim ve kullanım iznin olan içeriklerle kullan.
 
 ## Eklentisiz aktarım
@@ -41,3 +41,11 @@ Her seferinde bir tam deneme aktarılır. Pano otomatik okunmaz. Ham metin gönd
 - `node scripts/okulizyon-smoke.mjs` Chromium ve FFmpeg ile yerel örnek sayfaları, seçimi, tarih eşleştirmeyi ve örnek videodan kare almayı sınar.
 - `npx vitest run src/features/okulizyon` kayıt ve tekrar kontrolünü çalıştırır.
 - `npx playwright test tests/e2e/okulizyon.spec.ts` yerel test hesabında fotoğraf kaydını ve deneme eşitlemesini sınar.
+
+## Yanlış Defteri fotoğraflarının eşitlenmesi
+
+Dağıtımda önce normal migration komutuyla `api/migrations/009_photo_sync.sql` tablosunu oluştur. API ve uygulamayı birlikte güncelle. Mozilla mağazasında fotoğrafların hiçbir zaman yüklenmediğini söyleyen eski açıklamayı da güncelle.
+
+- Aynı hesapla her cihazda Ayarlar → Veriler → Yanlış Defteri fotoğraflarını eşitle seçeneğini aç. İlk aktarım sırasında uygulamayı açık tut. Ayarı kapatmak mevcut kopyaları silmez.
+- Her fotoğraf için JPEG, küçük önizleme ve soru bilgileri tek istekte gönderilir. İstek sınırı 6 MiB, hesap başına kodlanmış içerik sınırı 256 MiB ve silinenler dahil toplam 20.000 kimliktir. Not ve çizelge ekleri kapsam dışıdır.
+- Aynı fotoğraf eşzamanlı düzenlenirse sunucunun önce kabul ettiği sürüm korunur. Silme önceliklidir. Yerel verileri sıfırlamak sunucudaki fotoğrafları silmez. Tam arşiv için tüm fotoğraflar indirildikten sonra ZIP yedeği al.

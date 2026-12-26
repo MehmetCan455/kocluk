@@ -146,6 +146,7 @@ final class App
         $this->addRoute('POST', '/api/auth/verify-email', $this->verifyEmail(...));
         $this->addRoute('POST', '/api/auth/delete-account', $this->deleteAccount(...));
         $this->addRoute('GET', '/api/account/export', $this->exportAccount(...));
+        $this->addRoute('POST', '/api/sync/photos', $this->syncPhotos(...));
         $this->addRoute('POST', '/api/sync/push', $this->syncPush(...));
         $this->addRoute('GET', '/api/sync/pull', $this->syncPull(...));
         $this->addRoute('GET', '/api/sync/status', $this->syncStatus(...));
@@ -478,12 +479,13 @@ final class App
         );
     }
 
-    /**
-     * Applies a batch of offline changes (spec §8.2).
-     *
-     * The session and CSRF token are already checked by guard(); this handler
-     * adds the per-user hourly budget and delegates the row-level work.
-     */
+    private function syncPhotos(Request $request): Response
+    {
+        $user = $this->currentSession($request)['userId'];
+        $this->rateLimiter()->assert('photos:' . $user, null, 3600, 3600, $user);
+        return Response::json((new Sync\PhotoSync($this->database()))->handle($user, $request->json()));
+    }
+
     private function syncPush(Request $request): Response
     {
         $session = $this->currentSession($request);

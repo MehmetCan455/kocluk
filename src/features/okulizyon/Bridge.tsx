@@ -1,4 +1,5 @@
 import { getActiveDb } from '@/db/db';
+import { hasPhotoChanges } from '@/db/sync/photos';
 import { pendingCount, deadCount } from '@/db/sync/queue';
 import { useEffect } from 'react';
 import { activeUserId } from '@/db/dbManager';
@@ -21,15 +22,20 @@ export function OkulizyonBridge({ userId }: { userId: string }) {
         return;
       const { id, action, payload, token } = event.data;
       const reply = (value: unknown) =>
-        window.postMessage({ channel: 'zirve-okulizyon-response', id, value }, location.origin);
+        window.postMessage(
+          { channel: 'zirve-okulizyon-response', id, value },
+          location.origin,
+        );
       if (action === 'ready') return reply({ token: session });
-      if (action !== 'save' || token !== session) return reply({ error: 'Zirve oturumu değişti.' });
+      if (action !== 'save' || token !== session)
+        return reply({ error: 'Zirve oturumu değişti.' });
       try {
         const outcome = await navigator.locks.request('zirve-okulizyon', () =>
           importResult(payload, active),
         );
         const db = getActiveDb();
         let pending = await pendingCount(db);
+        if (pending === 0 && active() && (await hasPhotoChanges(db))) await syncNow();
         // New accounts can have several batches of curriculum rows ahead of the exam.
         for (let batch = 0; batch < 8 && active() && pending > 0; batch++) {
           await syncNow();
@@ -39,7 +45,11 @@ export function OkulizyonBridge({ userId }: { userId: string }) {
         }
         reply({
           ...outcome,
-          unsynced: !active() || (await pendingCount(db)) > 0 || (await deadCount(db)) > 0,
+          unsynced:
+            !active() ||
+            (await pendingCount(db)) > 0 ||
+            (await deadCount(db)) > 0 ||
+            (await hasPhotoChanges(db)),
         });
       } catch (error) {
         reply({ error: error instanceof Error ? error.message : 'Aktarım başarısız.' });

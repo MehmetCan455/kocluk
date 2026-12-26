@@ -1,3 +1,4 @@
+import { syncPhotos } from './photos';
 import { ApiError } from '@/lib/api';
 import type { KoclukDB } from '../db';
 import { STATUS_PATH, SYNCED_TABLES } from './constants';
@@ -258,6 +259,7 @@ async function runSync(
       }
     }
 
+    if (csrfToken) await syncPhotos(db, apiClient, csrfToken);
     const receivedAt = new Date();
 
     if (statusDue) {

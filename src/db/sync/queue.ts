@@ -2,6 +2,7 @@ import Dexie, { type Transaction } from 'dexie';
 import { isSharedCatalogBook } from '@/data/catalogBooks';
 import type { SyncQueueRow } from '@/domain/types';
 import { notifySettingsUpdated } from '@/lib/events';
+import { newId } from '@/lib/id';
 import { LOCAL_SCOPE } from '@/lib/namespaces';
 import type { KoclukDB } from '../db';
 import { nextTimestamp } from './clock';
@@ -55,7 +56,7 @@ let applyingRemoteDepth = 0;
 const remoteTransactions = new WeakSet<Transaction>();
 
 /** Notified after a local change is coalesced into the queue. */
-export type QueueWriteListener = (write: { table: SyncedTable; rowId: string }) => void;
+export type QueueWriteListener = (write: { table: SyncedTable | 'photos'; rowId: string }) => void;
 
 const queueWriteListeners = new Set<QueueWriteListener>();
 
@@ -71,7 +72,7 @@ export function onQueueWrite(listener: QueueWriteListener): () => void {
   };
 }
 
-function notifyQueueWrite(table: SyncedTable, rowId: string): void {
+function notifyQueueWrite(table: SyncedTable | 'photos', rowId: string): void {
   for (const listener of queueWriteListeners) {
     try {
       listener({ table, rowId });
@@ -193,6 +194,24 @@ export function installSyncHooks(
     return;
   }
   installedHooks.add(db);
+  // Both the gallery and practice update the lightweight projection atomically
+  // with the image. Track edits here so polling never reads unchanged blobs.
+  const changed = (tx: Transaction, id: string) => {
+    tx.on('complete', () => notifyQueueWrite('photos', id));
+  };
+  db.photoSearch.hook('creating', (id, row, tx) => {
+    if (isRemoteTransaction(tx)) return;
+    row.syncStamp = newId();
+    changed(tx, id);
+  });
+  db.photoSearch.hook('updating', (_diff, id, _row, tx) => {
+    if (isRemoteTransaction(tx)) return;
+    changed(tx, id);
+    return {syncStamp: newId()};
+  });
+  db.photoSearch.hook('deleting', (id, _row, tx) => {
+    if (!isRemoteTransaction(tx)) changed(tx, id);
+  });
   setSyncUserId(db, userId);
   setSettingsSyncEnabled(db, options.settingsSyncEnabled ?? true);
 

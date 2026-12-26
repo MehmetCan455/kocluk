@@ -272,7 +272,7 @@ export function LegacyTransferPrompt({ userId, children }: LegacyTransferPromptP
           {summary && summary.skipped > 0
             ? ` ${summary.skipped} bağlı kayıt eksik üst kayıt nedeniyle atlandı.`
             : ''}{' '}
-          Fotoğraflar ve ekler bu cihazda kaldı; eski veritabanı silinmedi.
+          Eski veritabanı silinmedi. Fotoğraf eşitlemesini Ayarlar → Veriler bölümünden yönetebilirsin.
         </p>
         <Button onClick={() => setPhase('ready')}>Uygulamaya devam et</Button>
       </Frame>
@@ -388,8 +388,7 @@ export function LegacyTransferPrompt({ userId, children }: LegacyTransferPromptP
       </p>
       <p className="text-sm text-muted">
         Aynı kimlikli kayıtlar güncellenir; üst kaydı bulunmayan bağlı kayıtlar
-        atlanabilir ve atlanan sayısı aktarım sonunda gösterilir. Fotoğraflar ve
-        ekler yalnızca bu cihazda kalır; sunucuya yüklenmez. Eski veritabanı hiçbir
+        atlanabilir ve atlanan sayısı aktarım sonunda gösterilir. Fotoğraf eşitlemesi isteğe bağlıdır. Diğer ekler cihazda kalır. Eski veritabanı hiçbir
         seçenekte silinmez.
       </p>
 

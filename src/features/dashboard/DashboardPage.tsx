@@ -356,8 +356,8 @@ export function DashboardPage() {
       ? `Son yedekten bu yana ${data.photosSinceBackup} fotoğraf eklendi; yedek almak için iyi bir zaman.`
       : 'Son yedeğinin üzerinden 30 günden fazla geçti.'
     : data.photosSinceBackup > 0
-      ? `Henüz yedek almadın; ${data.photosSinceBackup} fotoğraf yalnızca bu cihazda.`
-      : 'Henüz yedek almadın; veriler yalnızca bu cihazda.';
+      ? `Henüz yedek almadın; ${data.photosSinceBackup} fotoğraf yedeklenmedi.`
+      : 'Henüz yedek almadın.';
 
   return (
     <section className="space-y-6">

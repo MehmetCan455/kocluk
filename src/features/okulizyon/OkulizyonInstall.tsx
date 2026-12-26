@@ -111,8 +111,7 @@ export function OkulizyonInstall() {
             </li>
           </ol>
           <p className="text-muted">
-            Denemeler hesabınla eşitlenir. Video çözümlerinden alınabilen soru görselleri yalnızca
-            bu cihazın tarayıcı profilinde saklanır.
+            Denemeler hesabınla eşitlenir. Soru görsellerini de eşitlemek için her cihazda Ayarlar → Veriler bölümünden fotoğraf eşitlemesini aç.
           </p>
         </div>
       </Modal>

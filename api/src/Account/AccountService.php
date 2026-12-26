@@ -172,6 +172,7 @@ final class AccountService
                 'DELETE FROM `push_subscriptions` WHERE `user_id` = ?',
                 [$userId],
             );
+            $this->database->execute('DELETE FROM photo_sync WHERE user_id = ?', [$userId]);
             $this->database->execute('DELETE FROM mcp_grants WHERE user_id = ?', [$userId]);
             $this->database->execute(
                 'DELETE FROM `sessions` WHERE `user_id` = ?',

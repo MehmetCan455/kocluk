@@ -520,7 +520,7 @@ test('gizlilik sayfası veri kategorilerini, Natro yu, push servislerini ve ciha
   expect(screen.getByText(/Natro/)).toBeInTheDocument();
   expect(await screen.findByText(/push servisine iletilir/)).toBeInTheDocument();
   expect(screen.getByText(/Ayarlar → Güvenlik/)).toBeInTheDocument();
-  expect(screen.getByText(/Fotoğraflar ve ekler yalnızca bu cihazda kalır/i)).toBeInTheDocument();
+  expect(screen.getByText(/Yanlış Defteri fotoğrafları varsayılan olarak cihazda kalır/i)).toBeInTheDocument();
   expect(screen.getAllByText(/destek@zirveacademy\.com/).length).toBeGreaterThan(0);
   expect(screen.getByText(/14 gün/)).toBeInTheDocument();
   expect(screen.queryByText('Çocukların verileri')).not.toBeInTheDocument();

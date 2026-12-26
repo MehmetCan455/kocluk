@@ -133,6 +133,7 @@ export interface PhotoFilters {
  * to read the full-size image blobs.
  */
 export interface PhotoSearch {
+  syncStamp?: string;
   id: string;
   examId?: string;
   examType: ExamType;

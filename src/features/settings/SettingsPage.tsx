@@ -17,6 +17,7 @@ import { SyncStatus } from '@/features/sync/SyncStatus';
 import { AccentPicker } from './AccentPicker';
 import { InstallGuide } from './InstallGuide';
 import { LocalDataResetPanel } from './LocalDataResetPanel';
+import { PhotoSyncPanel } from './PhotoSyncPanel';
 import { StoragePanel } from './StoragePanel';
 import { SubjectVisibility } from './SubjectVisibility';
 
@@ -228,6 +229,7 @@ export function SettingsPage() {
       </Suspense>
       <LocalDataResetPanel />
       <StoragePanel refreshKey={storageRefreshKey} />
+      {user ? <PhotoSyncPanel userId={user.id} /> : null}
       <SyncStatus />
       {user ? <LegacyTransferSection userId={user.id} /> : null}
     </>

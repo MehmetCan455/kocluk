@@ -166,7 +166,7 @@ export function LegacyTransferSection({ userId }: LegacyTransferSectionProps) {
         <p className="text-sm text-muted">
           Bu cihazda eski Zirve Akademi verisi bulundu. Aktarım kitaplarını, konularını,
           denemelerini, notlarını ve planlarını hesabına kopyalar; kimlikler korunur ve
-          eski veriler silinmez. Fotoğraflar ve ekler yalnızca bu cihazda kalır.
+          eski veriler silinmez. Fotoğraflar için isteğe bağlı eşitlemeyi Veriler bölümünden açabilirsin.
         </p>
       )}
 

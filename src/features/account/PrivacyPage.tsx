@@ -22,7 +22,7 @@ const SECTIONS: ReadonlyArray<{ title: string; body: readonly string[] }> = [
       'Hesap verileri: e-posta adresi, görünen ad, şifrenin geri döndürülemez özeti, hesap oluşturma ve son güncelleme zamanı, aydınlatma metni sürümü ve onay zamanı.',
       'Çalışma verileri: dersler, konular, denemeler ve netler, raf kitapları ve okuma aralıkları, haftalık planlar, görevler ve notlar.',
       'Teknik veriler: oturum kaydı, oturumun son görülme zamanı, güvenlik için tutulan sınırlı bağlantı bilgileri ve günlük bildirimi açtıysan bildirim abonelik adresi.',
-      'Fotoğraflar ve ekler yalnızca bu cihazda kalır; sunucuya yüklenmez ve diğer cihazlara gönderilmez.',
+      'Yanlış Defteri fotoğrafları varsayılan olarak cihazda kalır. Ayarlar → Veriler bölümünde eşitlemeyi açarsan mevcut ve yeni soru görselleri, notları ve çözüm bilgileri hesabında saklanır ve bu seçeneği açtığın diğer cihazlara indirilir. Not ve çizelge ekleri cihazda kalır.',
     ],
   },
   {
@@ -36,7 +36,7 @@ const SECTIONS: ReadonlyArray<{ title: string; body: readonly string[] }> = [
     title: 'Saklama süresi',
     body: [
       'Hesap ve çalışma verilerin hesabın açık olduğu sürece saklanır. Hesabını sildiğinde kullanıcı satırların, oturumların, push aboneliklerin ve sana bağlı doğrulama kayıtların silinir. Sunucu yedeklerindeki kopyalar en fazla 14 gün içinde döner; yasal saklama yükümlülüğü bulunan kayıtlar bu sürenin dışında tutulabilir.',
-      'Fotoğraflar ve ekler hesabını silsen bile bu cihazda kalır; onları cihaz ayarlarından veya uygulama içindeki ilgili ekrandan kendin silersin.',
+      'Eşitlemeyi kapatmak sunucudaki fotoğrafları silmez. Eşitleme açıkken fotoğrafı silerek veya hesabını silerek sunucu kopyasını kaldırabilirsin. Cihazdaki kopyaları cihaz ayarlarından silebilirsin.',
     ],
   },
   {

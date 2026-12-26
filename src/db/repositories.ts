@@ -1073,7 +1073,10 @@ export async function deletePhotos(ids: string[]): Promise<void> {
   if (ids.length === 0) {
     return;
   }
-  await db.transaction('rw', db.photos, db.photoSearch, async () => {
+  await db.transaction('rw', db.photos, db.photoSearch, db.syncMeta, async () => {
+    if ((await db.syncMeta.get('photoSyncEnabled'))?.value === true) {
+      await db.syncMeta.bulkPut(ids.map(id=>({key:'photoDelete:'+id,value:true})));
+    }
     await db.photos.bulkDelete(ids);
     await db.photoSearch.bulkDelete(ids);
   });
@@ -1496,12 +1499,7 @@ export async function recordPracticeAnswer(
 
     // Keep the blob-free practice projection in step with mastery. Without
     // this the "only unmastered" filter would still see the old state.
-    if (changes.mastered !== undefined) {
-      const projection = await db.photoSearch.get(photoId);
-      if (projection) {
-        await db.photoSearch.put({ ...projection, mastered: changes.mastered });
-      }
-    }
+    await db.photoSearch.put(toPhotoSearch({ ...photo, ...changes }));
   });
 }
 

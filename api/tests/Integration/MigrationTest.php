@@ -43,6 +43,7 @@ final class MigrationTest extends TestCase
         'user_settings',
         'sync_changes',
         'push_subscriptions',
+        'photo_sync',
     ];
 
     private const SYNC_TABLES = [

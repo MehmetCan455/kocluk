@@ -14,7 +14,7 @@ use Kocluk\Api\Support\Json;
  * trusted: the API runs behind the shared host's front proxy, so a
  * client-supplied header must never decide rate-limit or audit identities.
  *
- * Request bodies are capped at 1 MB by the API design (§8.2); a larger body
+ * Request bodies are capped at 1 MB (6 MB for a single photo); a larger body
  * raises payload_too_large (413).
  */
 final class Request
@@ -36,7 +36,7 @@ final class Request
         public readonly string $ip,
         private readonly bool $secure = false,
     ) {
-        if (strlen($body) > self::MAX_BODY_BYTES) {
+        if (strlen($body) > self::limit($path)) {
             throw self::bodyTooLarge();
         }
     }
@@ -47,7 +47,7 @@ final class Request
 
         // Reject an oversized upload before reading it into memory. The
         // constructor re-checks the bytes that were actually read.
-        if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > self::MAX_BODY_BYTES) {
+        if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > self::limit($path)) {
             throw self::bodyTooLarge();
         }
 
@@ -65,7 +65,7 @@ final class Request
             self::collectHeaders(),
             $cookies,
             $query,
-            self::readBody(),
+            self::readBody(self::limit($path)),
             (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
             self::detectSecure(),
         );
@@ -216,7 +216,12 @@ final class Request
         return $headers;
     }
 
-    private static function readBody(): string
+    private static function limit(string $path): int
+    {
+        return $path === '/api/sync/photos' ? 6 * self::MAX_BODY_BYTES : self::MAX_BODY_BYTES;
+    }
+
+    private static function readBody(int $limit): string
     {
         $handle = fopen('php://input', 'rb');
 
@@ -226,7 +231,7 @@ final class Request
 
         // Read one byte past the limit so an oversized body is detectable
         // without buffering the whole upload.
-        $body = stream_get_contents($handle, self::MAX_BODY_BYTES + 1);
+        $body = stream_get_contents($handle, $limit + 1);
         fclose($handle);
 
         return $body === false ? '' : $body;
@@ -251,7 +256,7 @@ final class Request
     {
         return new ApiException(
             'payload_too_large',
-            'İstek gövdesi 1 MB sınırını aşıyor.',
+            'İstek boyutu sınırı aşıldı.',
             413,
         );
     }

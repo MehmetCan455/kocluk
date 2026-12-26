@@ -3,27 +3,11 @@ import { completeOnboarding } from './helpers';
 import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 
-test('telefonda yapıştırılan tablo yalnızca onayla kaydedilir', async ({ page }) => {
-  await completeOnboarding(page);
-  await page.getByRole('link', { name: 'Denemeler', exact: true }).click();
-  await page.getByRole('button', { name: 'Okulizyon’dan yapıştır' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog
-    .getByLabel('Sonuç tablosu')
-    .fill('Ders Soru Doğru Yanlış Boş Net TYT Türkçe 40 28 8 4 26,00 Toplam: 120 28 8 84 26,00');
-  await dialog.getByText('Sonuçları kontrol et').click();
-  await expect(dialog.getByText(/26 net/)).toBeVisible();
-  await dialog.getByLabel('Deneme adı').fill('Mobil TYT');
-  await dialog.getByLabel('Deneme tarihi').fill('2026-11-17');
-  await dialog.getByText('Denemeyi kaydet').click();
-  await expect(dialog.getByText('Deneme kaydedildi.')).toBeVisible();
-  await dialog.getByText('Denemelere dön').click();
-  await expect(page.getByRole('link', { name: /Mobil TYT.*26,00 net/ })).toBeVisible();
-});
-
 test('Denemeler sayfasından kurulabilir Okulizyon paketi indirilir', async ({ page }) => {
   await completeOnboarding(page);
   await page.getByRole('link', { name: 'Denemeler', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Okulizyon Eklentisini Yükle' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Okulizyon’dan yapıştır' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Okulizyon Eklentisini Yükle' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Chrome / Brave / Edge' }).click();
@@ -56,8 +40,8 @@ test('Denemeler sayfasından kurulabilir Okulizyon paketi indirilir', async ({ p
   }
   await page.setViewportSize({ width: 360, height: 740 });
   for (const target of ['Firefox', 'Safari']) {
-    await dialog.getByRole('button', { name: target }).click();
-    await expect(dialog).toContainText(target === 'Firefox' ? 'Mozilla imzalı' : 'TestFlight');
+    await dialog.getByRole('button', { name: target + ' (test)' }).click();
+    await expect(dialog).toContainText(target === 'Firefox' ? 'Firefox 140' : 'iPhone ve iPad için kurulum paketi yok');
     const pendingTest = page.waitForEvent('download');
     await dialog.getByRole('link', { name: target + ' test paketini indir (ZIP)' }).click();
     const pkg = await JSZip.loadAsync(await readFile(await (await pendingTest).path()), {

@@ -37,20 +37,20 @@ export function OkulizyonInstall() {
                 onClick={() => setTarget(key)}
                 className="min-h-11 rounded-xl border border-line px-3 font-medium aria-pressed:border-[var(--accent)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)]"
               >
-                {packages[key]}
+                {packages[key]}{key !== 'chromium' && ' (test)'}
               </button>
             ))}
           </div>
           {target === 'firefox' && (
             <p>
-              Bilgisayarda geçici olarak deneyebilirsin. Android için Mozilla imzalı sürüm henüz
-              hazır değil.
+              Bu ZIP, bilgisayarda Firefox 140 ve üzeri için geçici test paketidir.
+              Android için imzalı kurulum paketi sunulmuyor.
             </p>
           )}
           {target === 'safari' && (
             <p>
-              Bu paket Mac’te geçici test içindir. iPhone ve iPad için TestFlight veya App Store
-              sürümü henüz yok.
+              Bu ZIP yalnızca Mac’te geçici test içindir. Safari’de aktarım henüz doğrulanmadı.
+              iPhone ve iPad için kurulum paketi yok.
             </p>
           )}
           {target === 'chromium' && <p>Bu ZIP bilgisayardaki Chrome, Brave ve Edge içindir.</p>}

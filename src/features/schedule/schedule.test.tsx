@@ -1069,7 +1069,7 @@ test('arayüzden eklenen görev ISO gün indeksiyle saklanır ve bugünün plan�
     expect(tasks[0].dayIndex).toBe(today);
   });
 
-  const planChip = taskChip('Bugünün görevi');
+  const planChip = await waitFor(() => taskChip('Bugünün görevi'));
   // The three-line body keeps the 44px touch target rule.
   expect(planChip).toHaveAttribute('aria-label', 'Bugünün görevi: Planlandı');
   expect(

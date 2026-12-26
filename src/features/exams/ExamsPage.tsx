@@ -23,6 +23,7 @@ import {
   type ExamComparison,
 } from '@/features/dashboard/chartData';
 import { NetTrendChart } from '@/features/dashboard/NetTrendChart';
+import { OkulizyonInstall } from '@/features/okulizyon/OkulizyonInstall';
 import { formatNet } from '@/lib/format';
 import { branchesFor, getBranchExam, isBranchExam } from './branchConfig';
 import { isAytBranch, resolveAytAlan, type AytBranch } from './examConfig';
@@ -439,10 +440,13 @@ export function ExamsPage() {
             takip et.
           </p>
         </div>
-        <Link to={newExamHref} className={newExamLinkClass}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Yeni deneme
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to={newExamHref} className={newExamLinkClass}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Yeni deneme
+          </Link>
+          <OkulizyonInstall />
+        </div>
       </header>
 
       <div

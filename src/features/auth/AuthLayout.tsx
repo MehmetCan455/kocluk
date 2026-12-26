@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { GraduationCap } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 
 /** Shared input styling for the auth forms. */
@@ -23,10 +22,7 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
     <div className="flex min-h-dvh items-center justify-center bg-canvas px-4 py-10 text-fg">
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center gap-2 text-center">
-          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[var(--accent-soft)]">
-            <GraduationCap className="h-7 w-7 text-[var(--accent)]" aria-hidden="true" />
-          </span>
-          <span className="text-lg font-semibold tracking-tight">Zirve Akademi</span>
+          <img src={import.meta.env.BASE_URL + "favicon.svg"} alt="Zirve Akademi" className="h-11 w-11 rounded-xl bg-white p-1" />
         </div>
 
         <Card className="space-y-6">

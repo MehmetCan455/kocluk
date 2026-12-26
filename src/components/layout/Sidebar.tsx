@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { GraduationCap, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useAppSettings } from '@/app/SettingsProvider';
 import { cn } from '@/components/ui/cn';
 import { SyncStatus } from '@/features/sync/SyncStatus';
@@ -38,8 +38,7 @@ export function Sidebar({ onSearch }: SidebarProps) {
   return (
     <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-line bg-surface">
       <div className="flex h-16 shrink-0 items-center gap-2 border-b border-line px-5">
-        <GraduationCap className="h-6 w-6 text-[var(--accent)]" aria-hidden="true" />
-        <span className="text-lg font-semibold tracking-tight">Zirve Akademi</span>
+        <img src={import.meta.env.BASE_URL + "favicon.svg"} alt="Zirve Akademi" className="h-11 w-11 rounded-xl bg-white p-1" />
       </div>
 
       <nav aria-label="Ana menü" className="flex-1 overflow-y-auto p-3">

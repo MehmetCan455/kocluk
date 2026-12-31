@@ -72,7 +72,7 @@ test('v2 preview stores topic and book references without exposing the payload',
   ]});
   const encoded='v2.'+btoa(String.fromCharCode(...new TextEncoder().encode(raw))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
   render(<GeminiPanel incoming={encoded} close={() => {}} />);
-  expect(screen.queryByLabelText('Gemini taslağı')).toBeNull();
+  expect(screen.queryByLabelText('Asistan taslağı')).toBeNull();
   expect(screen.getByText('Soru bankası')).toBeTruthy();
   fireEvent.click(screen.getByText('Onayla ve kaydet'));
   await screen.findByText('Görevler programına eklendi.');

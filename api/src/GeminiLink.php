@@ -9,7 +9,7 @@ use Kocluk\Api\Http\Request;
 use Kocluk\Api\Http\Response;
 use Kocluk\Api\Support\Json;
 
-/** One protected resource, one scope, Google and ChatGPT callback URLs only. No cookie authentication on /mcp. */
+/** One protected resource, one scope, Google, ChatGPT and Claude callback URLs only. No cookie authentication on /mcp. */
 final class GeminiLink
 {
     private const METHODS = ['client_secret_post', 'client_secret_basic', 'none'];
@@ -42,6 +42,17 @@ final class GeminiLink
         return Response::json(['error' => $error], 400);
     }
 
+    /** Exact callback allowlist. Anything else cannot register or receive a code. */
+    private static function provider(string $uri): ?string
+    {
+        if (preg_match('~^https://chatgpt\.com/connector(?:_platform_oauth_redirect|/oauth/[A-Za-z0-9_-]{1,200})$~D', $uri)) return 'chatgpt';
+        // Anthropic documents claude.ai and says the host may move to claude.com.
+        if (preg_match('~^https://claude\.(?:ai|com)/api/mcp/auth_callback$~D', $uri)) return 'claude';
+        if (preg_match('~^https://oauth-redirect(?:-sandbox|-test)?\.googleusercontent\.com/[ar]/[A-Za-z0-9_.:-]{1,400}$~D', $uri)
+            && !in_array(basename($uri), ['.', '..'], true)) return 'gemini';
+        return null;
+    }
+
     public function register(Request $request): Response
     {
         $body = $request->json();
@@ -52,12 +63,9 @@ final class GeminiLink
         $provider = null;
         foreach ($uris as $uri) {
             if (!is_string($uri)) return self::fail('invalid_redirect_uri');
-            $chat = preg_match('~^https://chatgpt\.com/connector(?:_platform_oauth_redirect|/oauth/[A-Za-z0-9_-]{1,200})$~D', $uri);
-            if ($provider !== null && $provider !== $chat) return self::fail('invalid_redirect_uri');
-            $provider = $chat;
-            if ($chat) continue;
-            if (!preg_match('~^https://oauth-redirect(?:-sandbox|-test)?\.googleusercontent\.com/[ar]/[A-Za-z0-9_.:-]{1,400}$~D', $uri)
-                || in_array(basename($uri), ['.', '..'], true)) return self::fail('invalid_redirect_uri');
+            $found = self::provider($uri);
+            if ($found === null || ($provider !== null && $provider !== $found)) return self::fail('invalid_redirect_uri');
+            $provider = $found;
         }
         $id = bin2hex(random_bytes(32));
         $secret = $method === 'none' ? null : bin2hex(random_bytes(32));
@@ -104,6 +112,8 @@ final class GeminiLink
             if ($level === 1 && ($q['resources'] ?? false) === true) $level = 2;
             // Only a fresh, explicit consent can enable exam and progress writes.
             if ($level === 2 && ($q['studyActions'] ?? false) === true) $level = 3;
+            // Level 4 adds moving, deleting and reopening tasks and the exam date. Older grants never gain it.
+            if ($level === 3 && ($q['planEdits'] ?? false) === true) $level = 4;
             $params['code'] = bin2hex(random_bytes(32));
             $this->db->execute('DELETE FROM mcp_grants WHERE expires_at <= UTC_TIMESTAMP()');
             $this->db->execute('INSERT INTO mcp_grants
@@ -120,10 +130,12 @@ final class GeminiLink
     public function connection(string $user, bool $disconnect): Response
     {
         if ($disconnect) $this->db->execute('DELETE FROM mcp_grants WHERE user_id=?', [$user]);
-        $info = $this->db->fetchOne("SELECT COUNT(*) AS n, MAX(can_add) AS can_add, MAX(redirect_uri LIKE 'https://chatgpt.com/%') AS chat, MAX(redirect_uri LIKE 'https://oauth-redirect%') AS google FROM mcp_grants
+        $info = $this->db->fetchOne("SELECT COUNT(*) AS n, MAX(can_add) AS can_add, MAX(redirect_uri LIKE 'https://chatgpt.com/%') AS chat,
+            MAX(redirect_uri LIKE 'https://oauth-redirect%') AS google, MAX(redirect_uri LIKE 'https://claude.%') AS claude FROM mcp_grants
             WHERE user_id=? AND access_hash IS NOT NULL AND expires_at>UTC_TIMESTAMP()", [$user]);
         return Response::json(['connected'=>(bool)$info['n'], 'canAdd'=>(bool)$info['can_add'], 'resources'=>(int)$info['can_add']>=2,
-            'studyActions'=>(int)$info['can_add']===3, 'chatgpt'=>(bool)$info['chat'], 'gemini'=>(bool)$info['google']]);
+            'studyActions'=>(int)$info['can_add']>=3, 'planEdits'=>(int)$info['can_add']>=4,
+            'chatgpt'=>(bool)$info['chat'], 'gemini'=>(bool)$info['google'], 'claude'=>(bool)$info['claude']]);
     }
 
     public function exchange(Request $request): Response
@@ -200,6 +212,6 @@ final class GeminiLink
         if ($request->method !== 'POST') {
             return Response::json(['error'=>'method_not_allowed'], 405, ['Allow'=>'POST']);
         }
-        return StudyMcp::handle($request,$this->origin,new StudyAccount($this->db,$row['user_id'],(bool)$row['can_add'],(int)$row['can_add']>=2,(int)$row['can_add']===3));
+        return StudyMcp::handle($request,$this->origin,new StudyAccount($this->db,$row['user_id'],(bool)$row['can_add'],(int)$row['can_add']>=2,(int)$row['can_add']>=3,(int)$row['can_add']>=4));
     }
 }

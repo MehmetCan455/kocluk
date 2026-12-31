@@ -40,7 +40,7 @@ export function parseDraft(raw: string) {
       raw = new TextDecoder().decode(Uint8Array.from(bytes, c => c.charCodeAt(0)));
     }
     data = JSON.parse(raw.trim().replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\x60{3}$/, '')); }
-  catch { throw new Error('Taslak okunamadı. Gemini’den yeni bir önizleme bağlantısı iste.'); }
+  catch { throw new Error('Taslak okunamadı. Asistandan yeni bir önizleme bağlantısı iste.'); }
   const result = schema.safeParse(data);
   if (!result.success) throw new Error('Taslak biçimi veya tarih geçersiz. Zirve becerisini kullanarak yeniden oluştur.');
   const draft = result.data;

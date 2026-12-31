@@ -14,7 +14,7 @@ use Kocluk\Api\Sync\TableMap;
 
 final class StudyAccount
 {
-    public function __construct(private Database $db, private string $user, public readonly bool $canAdd, public readonly bool $resources = false, public readonly bool $studyActions = false) {}
+    public function __construct(private Database $db, private string $user, public readonly bool $canAdd, public readonly bool $resources = false, public readonly bool $studyActions = false, public readonly bool $planEdits = false) {}
 
     public function exams(string $kind = 'all', ?string $before = null): array
     {
@@ -65,12 +65,12 @@ final class StudyAccount
         return ['subject'=>$label, 'topics'=>$topics, 'books'=>array_values($books)];
     }
 
-    private function books(): array
+    private function books(bool $activeOnly = true): array
     {
         $rows = $this->db->fetchAll("SELECT u.id, u.book_id, u.total_pages_override, c.title, c.publisher,
             c.total_pages AS totalPages, c.exam, c.subject_slug AS subjectSlug
             FROM user_books u LEFT JOIN catalog_books c ON c.owner_id=u.user_id AND c.id=u.book_id
-            WHERE u.user_id=? AND u.deleted_at IS NULL AND u.status='active' AND c.deleted_at IS NULL", [$this->user]);
+            WHERE u.user_id=? AND u.deleted_at IS NULL AND c.deleted_at IS NULL".($activeOnly ? " AND u.status='active'" : ''), [$this->user]);
         $catalog = json_decode(file_get_contents(__DIR__.'/study-books.json'), true, 8, JSON_THROW_ON_ERROR);
         $books = [];
         foreach ($rows as $row) {
@@ -247,22 +247,196 @@ final class StudyAccount
         return ['saved'=>true,'book'=>$book['title'],'fromPage'=>$from,'toPage'=>$to,'readPages'=>$progress['readPages'],'done'=>$done];
     }
 
+    private function lockTask(string $id): array
+    {
+        $row = $this->db->fetchOne('SELECT t.*, w.week_start, r.label FROM schedule_tasks t
+            JOIN schedule_rows r ON r.id=t.row_id AND r.user_id=t.user_id AND r.week_id=t.week_id
+            JOIN schedule_weeks w ON w.id=t.week_id AND w.user_id=t.user_id
+            WHERE t.user_id=? AND t.id=? AND t.deleted_at IS NULL AND r.deleted_at IS NULL AND w.deleted_at IS NULL FOR UPDATE',
+            [$this->user,$id]);
+        if (!$row) throw new \DomainException('Görev bulunamadı.');
+        return $row;
+    }
+
+    // The device recomputes page chains. The server must not leave one half updated.
+    private function refuseChain(array $row): void
+    {
+        if ($this->db->fetchOne('SELECT id FROM schedule_page_chains WHERE user_id=? AND week_id=? AND row_id=? AND deleted_at IS NULL',
+            [$this->user,$row['week_id'],$row['row_id']])) {
+            throw new \DomainException('Sayfa zincirinin güncellenmesi için bu satırı Zirve’de düzenle.');
+        }
+    }
+
+    private static function taskDate(array $row): string
+    {
+        return (new DateTimeImmutable($row['week_start']))->modify('+'.((int)$row['day_index']-1).' days')->format('Y-m-d');
+    }
+
+    /** Runs one plan edit with the user and the task locked. */
+    private function editTask(string $id, \Closure $edit): array
+    {
+        if (!$this->planEdits) throw new \DomainException('Program düzenleme izni yok. Zirve bağlantısını yenile.');
+        return $this->db->transaction(function () use ($id,$edit) {
+            $this->db->fetchOne('SELECT id FROM users WHERE id=? FOR UPDATE',[$this->user]);
+            $row = $this->lockTask($id);
+            $this->refuseChain($row);
+            return $edit($row,TableMap::toApi('scheduleTasks',$row),$this->writer());
+        });
+    }
+
+    public function moveTask(string $id, string $date): array
+    {
+        return $this->editTask($id,function (array $row, array $task, \Closure $write) use ($date) {
+            $from = self::taskDate($row);
+            if ($row['completed_at']) throw new \DomainException('Tamamlanmış görev taşınamaz.');
+            if ($from === $date) return ['saved'=>false,'alreadyThere'=>true];
+            $subject = StudyCoach::subject($row['label']);
+            $cache = [];
+            [$task['weekId'],$task['rowId'],$task['dayIndex']] = $this->slot($date,$subject,$write,$cache,$row);
+            $task['missedAt'] = null;
+            $write('scheduleTasks',$task);
+            return ['saved'=>true,'subject'=>$subject,'from'=>$from,'to'=>$date,'day'=>self::weekday($date)];
+        });
+    }
+
+    // Like deleteTask on the device: recorded pages and reviews survive.
+    public function deleteTask(string $id): array
+    {
+        return $this->editTask($id,function (array $row, array $task, \Closure $write) {
+            $task['deletedAt'] = Clock::iso();
+            $write('scheduleTasks',$task);
+            return ['saved'=>true,'deleted'=>true,'subject'=>StudyCoach::subject($row['label']),'date'=>self::taskDate($row)];
+        });
+    }
+
+    // Like setTaskStatus(pending) on the device: progress follows the visible state.
+    public function reopenTask(string $id): array
+    {
+        return $this->editTask($id,function (array $row, array $task, \Closure $write) use ($id) {
+            if (!$row['completed_at'] && !$row['missed_at']) return ['saved'=>false,'alreadyOpen'=>true];
+            foreach ($this->db->fetchAll('SELECT * FROM activity_logs WHERE user_id=? AND task_id=? AND deleted_at IS NULL',
+                [$this->user,$id]) as $log) {
+                $write('activityLogs',['deletedAt'=>Clock::iso()] + TableMap::toApi('activityLogs',$log));
+            }
+            $task['completedAt'] = $task['missedAt'] = null;
+            $write('scheduleTasks',$task);
+            $bookId = $task['userBookId'] ?? null;
+            $book = $bookId ? $this->books(false)[$bookId] ?? null : null;
+            $shelf = $book ? $this->db->fetchOne("SELECT * FROM user_books WHERE user_id=? AND id=? AND status='completed'
+                AND deleted_at IS NULL FOR UPDATE",[$this->user,$bookId]) : null;
+            if ($shelf && $this->withProgress([$bookId=>$book])[$bookId]['readPages'] < $book['totalPages']) {
+                $write('userBooks',['status'=>'active'] + TableMap::toApi('userBooks',$shelf));
+            }
+            return ['saved'=>true,'status'=>'planned','subject'=>StudyCoach::subject($row['label']),'date'=>self::taskDate($row)];
+        });
+    }
+
+    public function examDate(): array
+    {
+        if (!$this->planEdits) throw new \DomainException('Sınav tarihi izni yok. Zirve bağlantısını yenile.');
+        $row = $this->db->fetchOne('SELECT data FROM user_settings WHERE user_id=?',[$this->user]);
+        $data = $row ? json_decode($row['data'],true) : [];
+        $value = $data['examDate'] ?? null;
+        $date = is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}/',$value,$m) ? $m[0] : null;
+        if (!$date) return ['examDate'=>null,'summary'=>'Zirve’de kayıtlı sınav tarihi yok. Öğrenciye sor.'];
+        $today = self::today();
+        return ['examName'=>$data['examName'] ?? null,'examDate'=>$date,'track'=>$data['aytAlan'] ?? null,'today'=>$today,
+            'daysLeft'=>(int)(new DateTimeImmutable($today))->diff(new DateTimeImmutable($date))->format('%r%a')];
+    }
+
+    private static function today(): string
+    {
+        return (new DateTimeImmutable('now',new \DateTimeZone('Europe/Istanbul')))->format('Y-m-d');
+    }
+
+    /** @param list<float> $nets oldest first */
+    private static function trend(array $nets): array
+    {
+        return ['count'=>count($nets),'first'=>$nets[0],'last'=>end($nets),'change'=>round(end($nets)-$nets[0],2),
+            'average'=>round(array_sum($nets)/count($nets),2),'best'=>max($nets)];
+    }
+
+    public function netTrend(string $track, ?string $branch): array
+    {
+        if (!$this->studyActions) throw new \DomainException('Deneme geçmişi izni yok.');
+        if ($branch !== null && !str_starts_with($branch,$track === 'tyt' ? 'tyt-' : "ayt-$track-")) {
+            throw new \DomainException('Branş ile alan uyuşmuyor.');
+        }
+        $where = $branch !== null ? "kind='branch' AND branch=?" : "COALESCE(kind,'full')='full' AND ".($track === 'tyt' ? "type='TYT'" : "type='AYT' AND alan=?");
+        $params = $branch !== null ? [$branch] : ($track === 'tyt' ? [] : [$track]);
+        $exams = array_reverse($this->db->fetchAll("SELECT id,name,date FROM exams WHERE user_id=? AND deleted_at IS NULL AND $where
+            ORDER BY date DESC, created_at DESC, id DESC LIMIT 10",[$this->user,...$params]));
+        $subjects = [];
+        $points = [];
+        foreach ($exams as $exam) {
+            $rows = $branch !== null
+                ? $this->db->fetchAll('SELECT subject_id AS subject, correct, wrong FROM exam_results
+                    WHERE user_id=? AND exam_id=? AND subject_id=? AND deleted_at IS NULL',[$this->user,$exam['id'],$branch])
+                : $this->db->fetchAll('SELECT s.seed_key AS subject, r.correct, r.wrong FROM exam_results r
+                    JOIN subjects s ON s.user_id=r.user_id AND s.id=r.subject_id AND s.deleted_at IS NULL
+                    WHERE r.user_id=? AND r.exam_id=? AND r.deleted_at IS NULL ORDER BY s.sort_order',[$this->user,$exam['id']]);
+            $nets = [];
+            foreach ($rows as $row) {
+                // Separate geometry (30+10) and combined mathematics (40) stay comparable.
+                $label = StudyCoach::subject(preg_replace('/-geometri$/','-matematik',$row['subject']));
+                $nets[$label] = ($nets[$label] ?? 0) + $row['correct'] - $row['wrong'] / 4;
+            }
+            if (!$nets) continue;
+            foreach ($nets as $label=>$net) $subjects[$label][] = $net;
+            ksort($nets);
+            $points[] = ['name'=>$exam['name'],'date'=>$exam['date'],'net'=>array_sum($nets),'key'=>implode('|',array_keys($nets))];
+        }
+        if (!$points) return ['count'=>0,'summary'=>'Bu türde eşitlenmiş sonuç yok.'];
+        $key = end($points)['key'];
+        $points = array_values(array_filter($points,static fn($p)=>$p['key'] === $key));
+        foreach ($points as &$point) unset($point['key']);
+        unset($point);
+        $dersler = [];
+        foreach ($subjects as $label=>$nets) $dersler[] = ['subject'=>$label] + self::trend($nets);
+        return ['count'=>count($points),'order'=>'eskiden yeniye','exams'=>$points,
+            'total'=>self::trend(array_column($points,'net')),'dersler'=>$dersler];
+    }
+
+    public function studySummary(string $from, string $to): array
+    {
+        if (!$this->studyActions) throw new \DomainException('İlerleme izni yok.');
+        if ($from > $to || (new DateTimeImmutable($from))->diff(new DateTimeImmutable($to))->days > 91) {
+            throw new \DomainException('En çok 92 günlük, sıralı bir tarih aralığı gönder.');
+        }
+        $empty = ['done'=>0,'missed'=>0,'planned'=>0];
+        $total = $empty;
+        $subjects = [];
+        foreach ($this->db->fetchAll('SELECT r.label,
+            CASE WHEN t.completed_at IS NOT NULL THEN "done" WHEN t.missed_at IS NOT NULL THEN "missed" ELSE "planned" END AS status, COUNT(*) AS n
+            FROM schedule_tasks t JOIN schedule_weeks w ON w.user_id=t.user_id AND w.id=t.week_id
+            JOIN schedule_rows r ON r.user_id=t.user_id AND r.week_id=t.week_id AND r.id=t.row_id
+            WHERE t.user_id=? AND w.deleted_at IS NULL AND r.deleted_at IS NULL AND t.deleted_at IS NULL
+            AND ADDDATE(w.week_start,t.day_index-1) BETWEEN ? AND ? GROUP BY r.label,status',[$this->user,$from,$to]) as $row) {
+            $label = StudyCoach::subject($row['label']);
+            $subjects[$label] ??= ['subject'=>$label] + $empty;
+            $subjects[$label][$row['status']] += (int)$row['n'];
+            $total[$row['status']] += (int)$row['n'];
+        }
+        // Timestamps are UTC. Türkiye is UTC+3 all year.
+        $range = [$this->user,$from,$to];
+        $logs = $this->db->fetchOne("SELECT COALESCE(SUM(IF(type='book_pages',to_page-from_page+1,0)),0) AS pages,
+            COUNT(IF(type='topic_review',1,NULL)) AS reviews, COUNT(DISTINCT DATE(created_at + INTERVAL 3 HOUR)) AS days
+            FROM activity_logs WHERE user_id=? AND deleted_at IS NULL AND DATE(created_at + INTERVAL 3 HOUR) BETWEEN ? AND ?",$range);
+        $topics = $this->db->fetchOne('SELECT COUNT(*) AS n FROM topic_progress WHERE user_id=? AND done=1 AND deleted_at IS NULL
+            AND DATE(done_at + INTERVAL 3 HOUR) BETWEEN ? AND ?',$range);
+        return ['from'=>$from,'to'=>$to,'today'=>self::today(),'tasks'=>$total,'subjects'=>array_values($subjects),
+            'loggedPages'=>(int)$logs['pages'],'topicReviews'=>(int)$logs['reviews'],
+            'daysWithRecords'=>(int)$logs['days'],'topicsCompleted'=>(int)$topics['n']];
+    }
+
     public function completeTask(string $id): array
     {
         if (!$this->studyActions) throw new \DomainException('Görev tamamlama izni yok.');
         return $this->db->transaction(function () use ($id) {
             $this->db->fetchOne('SELECT id FROM users WHERE id=? FOR UPDATE',[$this->user]);
-            $row = $this->db->fetchOne('SELECT t.* FROM schedule_tasks t
-                JOIN schedule_rows r ON r.id=t.row_id AND r.user_id=t.user_id AND r.week_id=t.week_id
-                JOIN schedule_weeks w ON w.id=t.week_id AND w.user_id=t.user_id
-                WHERE t.user_id=? AND t.id=? AND t.deleted_at IS NULL AND r.deleted_at IS NULL AND w.deleted_at IS NULL FOR UPDATE',
-                [$this->user,$id]);
-            if (!$row) throw new \DomainException('Görev bulunamadı.');
+            $row = $this->lockTask($id);
             if ($row['completed_at']) return ['saved'=>false,'alreadyDone'=>true];
-            if ($this->db->fetchOne('SELECT id FROM schedule_page_chains WHERE user_id=? AND week_id=? AND row_id=? AND deleted_at IS NULL',
-                [$this->user,$row['week_id'],$row['row_id']])) {
-                throw new \DomainException('Sayfa zincirinin güncellenmesi için bu satırı Zirve’de tamamla.');
-            }
+            $this->refuseChain($row);
             $write = $this->writer();
             $task = TableMap::toApi('scheduleTasks',$row);
             if ($task['type'] === 'book') {
@@ -320,6 +494,43 @@ final class StudyAccount
         });
     }
 
+    /**
+     * Finds or creates the free cell for a date and subject.
+     * @return array{string,string,int} week id, row id, day index
+     */
+    private function slot(string $date, string $subject, \Closure $insert, array &$rowsByWeek, ?array $current = null): array
+    {
+        $day = new DateTimeImmutable($date);
+        $start = $day->modify('monday this week')->format('Y-m-d');
+        $index = (int)$day->format('N');
+        $week = $this->db->fetchOne('SELECT id FROM schedule_weeks WHERE user_id=? AND week_start=? AND deleted_at IS NULL',
+            [$this->user,$start]);
+        if (!$week && $this->db->fetchOne('SELECT id FROM schedule_weeks WHERE user_id=? AND id=?',
+            [$this->user,self::weekId($start)])) throw new \DomainException('Bu haftayı önce Zirve’de aç.');
+        $weekId = $week['id'] ?? $insert('scheduleWeeks',['id'=>self::weekId($start),'weekStart'=>$start,'note'=>'']);
+        if (!isset($rowsByWeek[$weekId])) {
+            $rowsByWeek[$weekId] = [];
+            $rows = $this->db->fetchAll('SELECT id,label FROM schedule_rows WHERE user_id=? AND week_id=?
+                AND deleted_at IS NULL ORDER BY sort_order', [$this->user,$weekId]);
+            foreach ($rows as $row) {
+                $rowsByWeek[$weekId][StudyCoach::subject($row['label'])] ??= $row['id'];
+            }
+        }
+        // A move inside one week stays on its own row even when two rows share a label.
+        $rowId = $current && $current['week_id'] === $weekId ? $current['row_id'] : $rowsByWeek[$weekId][$subject] ?? null;
+        if (!$rowId) {
+            $order = $this->db->fetchOne('SELECT MAX(sort_order) AS last_row FROM schedule_rows WHERE user_id=? AND week_id=?',
+                [$this->user,$weekId]);
+            $rowId = $insert('scheduleRows',['weekId'=>$weekId,'label'=>$subject,'order'=>($order['last_row'] ?? -1)+1]);
+            $rowsByWeek[$weekId][$subject] = $rowId;
+        }
+        if ($this->db->fetchOne('SELECT id FROM schedule_tasks WHERE user_id=? AND week_id=? AND row_id=?
+            AND day_index=? AND deleted_at IS NULL', [$this->user,$weekId,$rowId,$index])) {
+            throw new \DomainException($date.' için ders satırı dolu. Hiçbir değişiklik kaydedilmedi.');
+        }
+        return [$weekId,$rowId,$index];
+    }
+
     public function add(array $days): array
     {
         if (!$this->canAdd) throw new \DomainException('Yeni görev izni yok.');
@@ -328,33 +539,7 @@ final class StudyAccount
             $insert = $this->writer();
             $rowsByWeek = [];
             foreach ($days as $day) {
-                $date = new DateTimeImmutable($day->date);
-                $start = $date->modify('monday this week')->format('Y-m-d');
-                $index = (int)$date->format('N');
-                $week = $this->db->fetchOne('SELECT id FROM schedule_weeks WHERE user_id=? AND week_start=? AND deleted_at IS NULL',
-                    [$this->user,$start]);
-                if (!$week && $this->db->fetchOne('SELECT id FROM schedule_weeks WHERE user_id=? AND id=?',
-                    [$this->user,self::weekId($start)])) throw new \DomainException('Bu haftayı önce Zirve’de aç.');
-                $weekId = $week['id'] ?? $insert('scheduleWeeks',['id'=>self::weekId($start),'weekStart'=>$start,'note'=>'']);
-                if (!isset($rowsByWeek[$weekId])) {
-                    $rowsByWeek[$weekId] = [];
-                    $rows = $this->db->fetchAll('SELECT id,label FROM schedule_rows WHERE user_id=? AND week_id=?
-                        AND deleted_at IS NULL ORDER BY sort_order', [$this->user,$weekId]);
-                    foreach ($rows as $row) {
-                        $rowsByWeek[$weekId][StudyCoach::subject($row['label'])] ??= $row['id'];
-                    }
-                }
-                $rowId = $rowsByWeek[$weekId][$day->subject] ?? null;
-                if (!$rowId) {
-                    $order = $this->db->fetchOne('SELECT MAX(sort_order) AS last_row FROM schedule_rows WHERE user_id=? AND week_id=?',
-                        [$this->user,$weekId]);
-                    $rowId = $insert('scheduleRows',['weekId'=>$weekId,'label'=>$day->subject,'order'=>($order['last_row'] ?? -1)+1]);
-                    $rowsByWeek[$weekId][$day->subject] = $rowId;
-                }
-                if ($this->db->fetchOne('SELECT id FROM schedule_tasks WHERE user_id=? AND week_id=? AND row_id=?
-                    AND day_index=? AND deleted_at IS NULL', [$this->user,$weekId,$rowId,$index])) {
-                    throw new \DomainException($day->date.' için ders satırı dolu. Hiçbir görev eklenmedi.');
-                }
+                [$weekId,$rowId,$index] = $this->slot($day->date,$day->subject,$insert,$rowsByWeek);
                 $insert('scheduleTasks',['weekId'=>$weekId,'rowId'=>$rowId,'dayIndex'=>$index] + $this->fields($day));
             }
             return ['saved'=>true,'added'=>count($days),'summary'=>array_map(

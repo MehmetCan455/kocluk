@@ -252,7 +252,7 @@ export function SettingsPage() {
             content: (
               <div className="space-y-6">
                 {gemini || incoming !== null ? (
-                  <Suspense fallback={<p>Gemini araçları açılıyor…</p>}>
+                  <Suspense fallback={<p>Asistan araçları açılıyor…</p>}>
                     <GeminiPanel account key={JSON.stringify([user?.id, incoming])} incoming={incoming}
                       close={() => {
                         setGemini(false);
@@ -264,8 +264,8 @@ export function SettingsPage() {
                 ) : (
                   <button type="button" className="rounded-xl border border-line bg-raised p-4 text-left w-full"
                     onClick={() => setGemini(true)}>
-                    <strong>Gemini ve ChatGPT</strong>
-                    <span className="block text-sm text-muted">Asistan bağla, deneme aktar veya program hazırla.</span>
+                    <strong>Yapay zekâ asistanları</strong>
+                    <span className="block text-sm text-muted">Gemini, ChatGPT veya Claude bağla, deneme aktar veya program hazırla.</span>
                   </button>
                 )}
                 {profileCard}

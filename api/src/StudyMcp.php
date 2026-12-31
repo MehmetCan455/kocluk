@@ -43,7 +43,7 @@ final class StudyMcp
                 'protocolVersion' => in_array($params->protocolVersion ?? null, self::VERSIONS, true)
                     ? $params->protocolVersion : self::VERSIONS[0],
                 'capabilities' => ['tools' => (object) ['listChanged' => false]],
-                'serverInfo' => ['name' => 'zirve-akademi', 'version' => '1.4.0'],
+                'serverInfo' => ['name' => 'zirve-akademi', 'version' => '1.5.0'],
                 'instructions' => StudyCoach::GUIDE,
             ],
             'ping' => new \stdClass(),
@@ -108,15 +108,28 @@ final class StudyMcp
                 $spec[] = ['zirve_sayfa_ekle','Öğrencinin okuduğunu belirttiği sayfaları kaydet. Önce zirve_kitaplik ile kitabı bul.',
                     ['userBookId'=>$text,'fromPage'=>$page,'toPage'=>$page]];
                 $spec[] = ['zirve_konu_durumu','Dersin tamamlanan ve bekleyen konularını getir. Örnek TYT Matematik.', ['subject'=>$text]];
+                $spec[] = ['zirve_net_gelisimi','Karşılaştırılabilir son 10 denemenin net değişimini getir. Branş için branch gönder. dersler içinde ilk, son, fark, ortalama ve en iyi net bulunur. Geometri matematiğe eklenir. total yalnız aynı dersleri içeren denemeleri kapsar.',
+                    ['track'=>['type'=>'string','enum'=>self::TRACKS],'branch'=>['type'=>'string','enum'=>array_keys(StudyExam::BRANCHES)]]];
+                $spec[] = ['zirve_calisma_ozeti','from ve to dahil en çok 92 gün için tamamlanan, kaçırılan ve bekleyen görevleri ders bazında, kaydedilen sayfaları ve tamamlanan konuları getir.',
+                    ['from'=>$date,'to'=>$date]];
                 $spec[] = ['zirve_konu_tamamla','Öğrenci açıkça isterse zirve_konu_durumu ile bulunan konuyu tamamlandı işaretle.', ['topicId'=>$text]];
+            }
+            if ($account->planEdits) {
+                $spec[] = ['zirve_sinav_takvimi','Öğrencinin Zirve’de kayıtlı sınav adını, tarihini, alanını ve kalan gün sayısını getir.',[]];
+                $spec[] = ['zirve_gorev_tasi','Öğrencinin istediği tek görevi başka tarihe taşı. Önce zirve_programim ile taskId bul. Dersi değiştirmez, tamamlanmış görevi taşımaz.',
+                    ['taskId'=>$text,'date'=>$date]];
+                $spec[] = ['zirve_gorev_sil','Yalnızca öğrencinin açıkça silmek istediği tek görevi programdan kaldır. Önce zirve_programim ile taskId bul ve görevi öğrenciye doğrulat. Kaydedilmiş sayfalar silinmez.', ['taskId'=>$text]];
+                $spec[] = ['zirve_gorev_geri_al','Yanlışlıkla tamamlandı veya kaçırıldı işaretlenen tek görevi yeniden bekliyor yap. Bu görevden gelen sayfa veya tekrar kaydını da kaldırır.', ['taskId'=>$text]];
             }
             if ($account->canAdd) {
                 $spec[] = ['zirve_gorev_ekle', 'Yalnızca kullanıcı açıkça Zirve programına kaydetmeyi istediğinde 1–200 görev ekle. Önce zirve_programim ile doluluğu kontrol et.'.$style, $plan];
             }
         }
-        $writes = ['zirve_gorev_ekle','zirve_gorev_tamamla','zirve_deneme_ekle','zirve_sayfa_ekle','zirve_konu_tamamla'];
+        $writes = ['zirve_gorev_ekle','zirve_gorev_tamamla','zirve_deneme_ekle','zirve_sayfa_ekle','zirve_konu_tamamla',
+            'zirve_gorev_tasi','zirve_gorev_sil','zirve_gorev_geri_al'];
+        $overwrites = ['zirve_gorev_tasi','zirve_gorev_sil','zirve_gorev_geri_al'];
         return array_map(static fn($s) => ['name' => $s[0], 'description' => $s[1], 'inputSchema' => self::schema($s[2], ['singleDay','kind','branch']),
-            'annotations' => ['readOnlyHint' => !in_array($s[0],$writes,true), 'openWorldHint' => false, 'destructiveHint' => false]] + ($account ? ['securitySchemes'=>[['type'=>'oauth2','scopes'=>['zirve.study']]]] : []), $spec);
+            'annotations' => ['readOnlyHint' => !in_array($s[0],$writes,true), 'openWorldHint' => false, 'destructiveHint' => in_array($s[0],$overwrites,true)]] + ($account ? ['securitySchemes'=>[['type'=>'oauth2','scopes'=>['zirve.study']]]] : []), $spec);
     }
 
     private static function valid(mixed $value, array $schema): bool
@@ -178,6 +191,12 @@ final class StudyMcp
                     'zirve_deneme_ekle' => $account->saveExam($args),
                     'zirve_deneme_gecmisi' => $account->exams($args->kind ?? 'all',$args->through),
                     'zirve_gorev_tamamla' => $account->completeTask($args->taskId),
+                    'zirve_gorev_tasi' => $account->moveTask($args->taskId,$args->date),
+                    'zirve_gorev_sil' => $account->deleteTask($args->taskId),
+                    'zirve_gorev_geri_al' => $account->reopenTask($args->taskId),
+                    'zirve_sinav_takvimi' => $account->examDate(),
+                    'zirve_net_gelisimi' => $account->netTrend($args->track,$args->branch ?? null),
+                    'zirve_calisma_ozeti' => $account->studySummary($args->from,$args->to),
                     'zirve_kitaplik' => $account->shelf(),
                     'zirve_konu_durumu' => $account->progress($args->subject),
                     'zirve_sayfa_ekle','zirve_konu_tamamla' => $account->record($args),

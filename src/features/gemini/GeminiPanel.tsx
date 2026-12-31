@@ -37,7 +37,7 @@ export default function GeminiPanel({ incoming, close, account }: { incoming: st
   return (
     <Card className="space-y-4 text-sm">
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold">Gemini ve ChatGPT</h2>
+        <h2 className="text-base font-semibold">Yapay zekâ asistanları</h2>
         <Button size="sm" variant="ghost" disabled={busy} onClick={close}>Kapat</Button>
       </div>
       {!incoming && <>
@@ -45,7 +45,7 @@ export default function GeminiPanel({ incoming, close, account }: { incoming: st
       {account && <GeminiConnection />}
       <details open={!incoming}>
         <summary className="cursor-pointer font-semibold">Beceriler ve bağlantı</summary>
-        <p className="my-2">Bağlayıcı temel talimatları asistana otomatik iletir. Ayrı beceriler isteğe bağlıdır. Dosyaları Gemini’de Beceriler → Oluştur → Yükle bölümünden ekleyebilirsin.</p>
+        <p className="my-2">Bağlayıcı temel talimatları asistana otomatik iletir. Ayrı beceriler isteğe bağlıdır. Dosyaları Gemini’de Beceriler → Oluştur → Yükle bölümünden, diğer asistanlarda talimatları sohbete yapıştırarak kullanabilirsin.</p>
         <div className="grid grid-cols-2 gap-2">
           {Object.entries(skills).map(([id, name]) => (
             <a className="rounded-xl border border-line p-3 underline" key={id}
@@ -60,6 +60,7 @@ export default function GeminiPanel({ incoming, close, account }: { incoming: st
           if (getActiveDb() === db) setSummary(result);
         })}>Son 5 denemeyi özetle</Button>
         <a href="https://chatgpt.com/" target="_blank" rel="noreferrer" className="underline">ChatGPT’yi aç ↗</a>
+        <a href="https://claude.ai/new" target="_blank" rel="noreferrer" className="underline">Claude’u aç ↗</a>
         <a href="https://gemini.google.com/app" target="_blank" rel="noreferrer" className="underline">Gemini’yi aç ↗</a>
       </div>
       {summary && <>
@@ -67,14 +68,14 @@ export default function GeminiPanel({ incoming, close, account }: { incoming: st
           value={summary} onChange={e => setSummary(e.target.value)} />
         <Button variant="secondary" disabled={busy} onClick={() => void act(async () => {
           await navigator.clipboard.writeText(summary);
-          setMessage('Özet kopyalandı. Gemini sohbetine yapıştırabilirsin.');
+          setMessage('Özet kopyalandı. Asistan sohbetine yapıştırabilirsin.');
         })}>Özeti kopyala</Button>
       </>}
       </>}
       {!done && <>
-        {!draft && !incoming && <label className="block font-semibold">Gemini taslağı
+        {!draft && !incoming && <label className="block font-semibold">Asistan taslağı
           <textarea className="mt-2 w-full rounded-xl border border-line bg-canvas p-3 font-mono text-sm font-normal"
-            placeholder="Gemini’den kopyaladığın taslağı yapıştır" rows={3} value={raw} maxLength={MAX_DRAFT_LENGTH}
+            placeholder="Asistandan kopyaladığın taslağı yapıştır" rows={3} value={raw} maxLength={MAX_DRAFT_LENGTH}
             disabled={busy} onChange={e => { setRaw(e.target.value); setMessage(''); }} />
         </label>}
         {error && <p role="alert" className="text-danger">{error}</p>}

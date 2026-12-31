@@ -4,6 +4,7 @@ import { completeOnboarding } from './helpers';
 for (const [provider,callback] of [
   ['Gemini','https://oauth-redirect.googleusercontent.com/r/zirve-test'],
   ['ChatGPT','https://chatgpt.com/connector_platform_oauth_redirect'],
+  ['Claude','https://claude.ai/api/mcp/auth_callback'],
 ] as const) test(provider + ' single optional consent', async ({page}) => {
   const email = 'gemini-' + Date.now() + '@kocluk.local';
   const password = 'e2e-sifre-123';
@@ -29,7 +30,7 @@ for (const [provider,callback] of [
   const posted = page.waitForRequest('**/api/mcp/consent');
   await page.getByRole('button',{name:'İzin ver ve bağla'}).click();
   const req = await posted;
-  expect(req.postDataJSON()).toMatchObject({state:'state123',canAdd:true,resources:true,studyActions:true,allow:true});
+  expect(req.postDataJSON()).toMatchObject({state:'state123',canAdd:true,resources:true,studyActions:true,planEdits:true,allow:true});
   expect(req.headers()['x-csrf-token']).toBeTruthy();
   await expect(page).toHaveURL(callback+'?code=test&state=state123');
 });
@@ -39,12 +40,12 @@ test('Zirve skills and review links work without a Gemini API key', async ({ pag
   const draft = { kind: 'plan', days: [{date:'2027-01-05',subject:'Fizik',task:'Çözüm & hız + %'}] };
   await page.goto('/#/ayarlar?zirve=' + encodeURIComponent(JSON.stringify(draft)));
   await expect(page.getByText('Önizleme · Henüz kaydedilmedi')).toBeVisible();
-  await expect(page.getByLabel('Gemini taslağı')).toHaveCount(0);
+  await expect(page.getByLabel('Asistan taslağı')).toHaveCount(0);
   await expect(page.locator('p').filter({hasText:'Çözüm & hız + %'})).toBeVisible();
   await page.getByText('Onayla ve kaydet').click();
   await expect(page.getByText('Görevler programına eklendi.')).toBeVisible();
   await page.getByRole('button',{name:'Kapat',exact:true}).first().click();
-  await page.getByRole('button',{name:/Gemini ve ChatGPT/}).click();
+  await page.getByRole('button',{name:/Yapay zekâ asistanları/}).click();
   for (const skill of ['deneme','analiz','soru','program']) {
     const response = await page.request.get('/gemini/zirve-' + skill + '/SKILL.md');
     expect(await response.text()).toContain('name: zirve-' + skill);
@@ -52,7 +53,7 @@ test('Zirve skills and review links work without a Gemini API key', async ({ pag
   const rows = ['matematik','fizik','kimya','biyoloji'].map((key,i) => ({
     subject:'ayt-'+key, correct:[40,14,13,13][i]-2, wrong:1, blank:1,
   }));
-  await page.getByLabel('Gemini taslağı').fill(JSON.stringify({
+  await page.getByLabel('Asistan taslağı').fill(JSON.stringify({
     kind:'exam',track:'sayisal',name:'YKS denemesi',date:'2026-12-17',rows,
   }));
   await expect(page.getByText('Toplam 71 net')).toBeVisible();

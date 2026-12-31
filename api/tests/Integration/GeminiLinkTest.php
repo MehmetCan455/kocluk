@@ -180,7 +180,7 @@ final class GeminiLinkTest extends ApiTestCase
         return $this->link(true,$email,true,true,'https://claude.ai/api/mcp/auth_callback',true,'none');
     }
 
-    private function output(string $token, string $name, array $args = []): array
+    private function toolOutput(string $token, string $name, array $args = []): array
     {
         $result = $this->rpc($token,$name,$args)['result'];
         self::assertArrayNotHasKey('isError',$result,$result['content'][0]['text']);
@@ -220,11 +220,11 @@ final class GeminiLinkTest extends ApiTestCase
         $user = $this->userRow('plan@example.org')['id'];
         $db->execute("INSERT INTO user_books (user_id,id,book_id,total_pages_override,note,created_at,updated_at)
             VALUES (?, 'b','65ade09c-5573-59b3-b43d-d7a6536c2e25',80,'private',NOW(),NOW())",[$user]);
-        $this->output($token,'zirve_gorev_ekle',['days'=>[
+        $this->toolOutput($token,'zirve_gorev_ekle',['days'=>[
             ['subject'=>'TYT Matematik','type'=>'book','date'=>'2027-01-04','userBookId'=>'b','fromPage'=>1,'toPage'=>80],
             ['subject'=>'TYT Matematik','type'=>'free','date'=>'2027-01-05','task'=>'Branş denemesi'],
         ]]);
-        $week = fn(string $start) => $this->output($token,'zirve_programim',['start'=>$start])['tasks'];
+        $week = fn(string $start) => $this->toolOutput($token,'zirve_programim',['start'=>$start])['tasks'];
         [$book,$free] = array_column($week('2027-01-04'),'taskId');
         foreach (['zirve_gorev_sil'=>[],'zirve_gorev_geri_al'=>[],'zirve_gorev_tasi'=>['date'=>'2027-01-06']] as $name=>$args) {
             $args += ['taskId'=>$free];
@@ -234,24 +234,24 @@ final class GeminiLinkTest extends ApiTestCase
         // Occupied cell, then the same week, then a week that does not exist yet.
         self::assertTrue($this->rpc($token,'zirve_gorev_tasi',['taskId'=>$free,'date'=>'2027-01-04'])['result']['isError']);
         self::assertSame('2027-01-05',$week('2027-01-04')[1]['date']);
-        self::assertTrue($this->output($token,'zirve_gorev_tasi',['taskId'=>$free,'date'=>'2027-01-07'])['saved']);
+        self::assertTrue($this->toolOutput($token,'zirve_gorev_tasi',['taskId'=>$free,'date'=>'2027-01-07'])['saved']);
         self::assertSame(1,$this->countRows('schedule_rows'));
-        self::assertFalse($this->output($token,'zirve_gorev_tasi',['taskId'=>$free,'date'=>'2027-01-07'])['saved']);
-        self::assertTrue($this->output($token,'zirve_gorev_tasi',['taskId'=>$free,'date'=>'2027-01-13'])['saved']);
+        self::assertFalse($this->toolOutput($token,'zirve_gorev_tasi',['taskId'=>$free,'date'=>'2027-01-07'])['saved']);
+        self::assertTrue($this->toolOutput($token,'zirve_gorev_tasi',['taskId'=>$free,'date'=>'2027-01-13'])['saved']);
         self::assertCount(1,$week('2027-01-04'));
         $moved = $week('2027-01-11')[0];
         self::assertSame(['2027-01-13','TYT Matematik',$free],[$moved['date'],$moved['subject'],$moved['taskId']]);
 
-        $this->output($token,'zirve_gorev_tamamla',['taskId'=>$book]);
+        $this->toolOutput($token,'zirve_gorev_tamamla',['taskId'=>$book]);
         self::assertSame('completed',$db->fetchOne('SELECT status FROM user_books WHERE user_id=?',[$user])['status']);
         self::assertTrue($this->rpc($token,'zirve_gorev_tasi',['taskId'=>$book,'date'=>'2027-01-08'])['result']['isError']);
-        self::assertSame('planned',$this->output($token,'zirve_gorev_geri_al',['taskId'=>$book])['status']);
-        self::assertFalse($this->output($token,'zirve_gorev_geri_al',['taskId'=>$book])['saved']);
+        self::assertSame('planned',$this->toolOutput($token,'zirve_gorev_geri_al',['taskId'=>$book])['status']);
+        self::assertFalse($this->toolOutput($token,'zirve_gorev_geri_al',['taskId'=>$book])['saved']);
         self::assertSame('active',$db->fetchOne('SELECT status FROM user_books WHERE user_id=?',[$user])['status']);
-        self::assertSame(0,$this->output($token,'zirve_kitaplik')['books'][0]['readPages']);
+        self::assertSame(0,$this->toolOutput($token,'zirve_kitaplik')['books'][0]['readPages']);
         // The task can be completed again after reopening, and deleting it keeps the pages.
-        $this->output($token,'zirve_gorev_tamamla',['taskId'=>$book]);
-        self::assertTrue($this->output($token,'zirve_gorev_sil',['taskId'=>$book])['deleted']);
+        $this->toolOutput($token,'zirve_gorev_tamamla',['taskId'=>$book]);
+        self::assertTrue($this->toolOutput($token,'zirve_gorev_sil',['taskId'=>$book])['deleted']);
         self::assertTrue($this->rpc($token,'zirve_gorev_sil',['taskId'=>$book])['result']['isError']);
         self::assertSame([],$week('2027-01-04'));
         self::assertSame(1,(int)$db->fetchOne('SELECT COUNT(*) AS n FROM activity_logs WHERE deleted_at IS NULL')['n']);
@@ -295,40 +295,40 @@ final class GeminiLinkTest extends ApiTestCase
                     [$user,"$id-$subject",$id,$subject,$correct,$wrong]);
             }
         }
-        $trend = $this->output($token,'zirve_net_gelisimi',['track'=>'tyt']);
+        $trend = $this->toolOutput($token,'zirve_net_gelisimi',['track'=>'tyt']);
         self::assertSame(['e1','e3'],array_column($trend['exams'],'name'));
         self::assertEquals(['count'=>2,'first'=>39,'last'=>55,'change'=>16,'average'=>47,'best'=>55],$trend['total']);
         $lessons = array_column($trend['dersler'],null,'subject');
         self::assertSame(3,$lessons['TYT Türkçe']['count']);
         self::assertEquals(5,$lessons['TYT Matematik']['change']);
-        self::assertSame(0,$this->output($token,'zirve_net_gelisimi',['track'=>'sayisal'])['count']);
-        self::assertSame(0,$this->output($b['access_token'],'zirve_net_gelisimi',['track'=>'tyt'])['count']);
+        self::assertSame(0,$this->toolOutput($token,'zirve_net_gelisimi',['track'=>'sayisal'])['count']);
+        self::assertSame(0,$this->toolOutput($b['access_token'],'zirve_net_gelisimi',['track'=>'tyt'])['count']);
         self::assertTrue($this->rpc($token,'zirve_net_gelisimi',['track'=>'tyt','branch'=>'ayt-ea-matematik'])['result']['isError']);
 
-        $this->output($token,'zirve_gorev_ekle',['days'=>[
+        $this->toolOutput($token,'zirve_gorev_ekle',['days'=>[
             ['subject'=>'TYT Türkçe','type'=>'free','date'=>'2027-01-04','task'=>'Paragraf'],
             ['subject'=>'TYT Türkçe','type'=>'free','date'=>'2027-01-05','task'=>'Paragraf'],
         ]]);
-        $id = $this->output($token,'zirve_programim',['start'=>'2027-01-04'])['tasks'][0]['taskId'];
-        $this->output($token,'zirve_gorev_tamamla',['taskId'=>$id]);
+        $id = $this->toolOutput($token,'zirve_programim',['start'=>'2027-01-04'])['tasks'][0]['taskId'];
+        $this->toolOutput($token,'zirve_gorev_tamamla',['taskId'=>$id]);
         // 22:30 UTC is already the next day in Türkiye.
         $db->execute("INSERT INTO activity_logs (user_id,id,type,user_book_id,from_page,to_page,source,created_at)
             VALUES (?, 'log','book_pages','b',11,20,'manual','2027-01-03 22:30:00')",[$user]);
         $range = ['from'=>'2027-01-04','to'=>'2027-01-10'];
-        $summary = $this->output($token,'zirve_calisma_ozeti',$range);
+        $summary = $this->toolOutput($token,'zirve_calisma_ozeti',$range);
         self::assertSame(['done'=>1,'missed'=>0,'planned'=>1],$summary['tasks']);
         self::assertSame(10,$summary['loggedPages']);
         self::assertSame(1,$summary['daysWithRecords']);
-        self::assertSame(0,$this->output($b['access_token'],'zirve_calisma_ozeti',$range)['loggedPages']);
+        self::assertSame(0,$this->toolOutput($b['access_token'],'zirve_calisma_ozeti',$range)['loggedPages']);
         foreach ([['from'=>'2027-01-10','to'=>'2027-01-04'],['from'=>'2027-01-01','to'=>'2027-04-03']] as $bad) {
             self::assertTrue($this->rpc($token,'zirve_calisma_ozeti',$bad)['result']['isError']);
         }
 
-        self::assertNull($this->output($token,'zirve_sinav_takvimi')['examDate']);
+        self::assertNull($this->toolOutput($token,'zirve_sinav_takvimi')['examDate']);
         $tomorrow = (new \DateTimeImmutable('tomorrow',new \DateTimeZone('Europe/Istanbul')))->format('Y-m-d');
         $db->execute('INSERT INTO user_settings (user_id,data,updated_at) VALUES (?,?,NOW())',
             [$user,json_encode(['examDate'=>$tomorrow,'examName'=>'YKS','profileName'=>'private'])]);
-        $exam = $this->output($token,'zirve_sinav_takvimi');
+        $exam = $this->toolOutput($token,'zirve_sinav_takvimi');
         self::assertSame(1,$exam['daysLeft']);
         self::assertStringNotContainsString('private',json_encode($exam));
     }
